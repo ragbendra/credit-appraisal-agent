@@ -6,7 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "credit-appraisal-agent"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["PyYAML==6.0.5", "pdfplumber==0.11.11"]
+dependencies = [
+    "PyYAML==6.0.5",
+    "pdfplumber==0.11.11",
+    "pydantic==2.14.4",
+    "google-genai==3.12.0",
+]
 
 [project.optional-dependencies]
 dev = ["pytest==9.2.0", "reportlab==5.2.0", "openpyxl==3.1.5"]
