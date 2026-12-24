@@ -1,0 +1,61 @@
+# pass: the rule is met. outside: firm breach. Anything in between is REFER.
+# Percentages are stored as fractions, money in rupees.
+version: 1
+not_computable: REFER
+rules:
+  - id: P1
+    title: Years in business
+    metric: years_in_business
+    unit: years
+    pass: {op: ">=", value: "3"}
+    outside: {op: "<", value: "2"}
+  - id: P2
+    title: Current ratio
+    metric: current_ratio
+    unit: number
+    pass: {op: ">=", value: "1.25"}
+    outside: {op: "<", value: "1.00"}
+  - id: P3
+    title: Outside liabilities to tangible net worth
+    metric: tol_to_tnw
+    unit: number
+    pass: {op: "<=", value: "3.0"}
+    outside: {op: ">", value: "4.5"}
+    also_outside: tnw_not_positive
+  - id: P4
+    title: Interest coverage
+    metric: interest_coverage
+    unit: number
+    pass: {op: ">=", value: "2.0"}
+    outside: {op: "<", value: "1.25"}
+    also_pass: no_interest_cost
+  - id: P5
+    title: Returned payments
+    metric: returned_payments
+    unit: number
+    pass: {op: "<=", value: "2"}
+    outside: {op: ">", value: "6"}
+  - id: P6
+    title: Sales gaps
+    metric: largest_sales_gap
+    unit: percent
+    pass: {op: "<=", value: "0.15"}
+    outside: {op: ">", value: "0.35"}
+  - id: P7
+    title: Cash deposits
+    metric: cash_deposit_share
+    unit: percent
+    pass: {op: "<=", value: "0.30"}
+    outside: null
+  - id: P8
+    title: Declared loans
+    metric: undisclosed_loans
+    unit: number
+    pass: {op: "<=", value: "0"}
+    outside: null
+  - id: P9
+    title: Amount requested
+    metric: amount_requested
+    unit: crore
+    pass: {op: "<=", value: "50000000"}
+    outside: {op: ">", value: "50000000"}

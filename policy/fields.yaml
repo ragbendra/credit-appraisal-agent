@@ -1,0 +1,61 @@
+# Fields to extract. type: money | number | text | date
+# per_year: one value for each of the two financial years.
+documents:
+  application:
+    fields:
+      business_name: text
+      pan: text
+      years_in_business: number
+      amount_requested: money
+      expected_sales: money
+  profit_and_loss:
+    per_year: true
+    fields:
+      revenue: money
+      other_income: money
+      purchases: money
+      cost_of_goods_sold: money
+      expenses: money
+      interest: money
+      depreciation: money
+      profit_before_tax: money
+      profit_after_tax: money
+  balance_sheet:
+    per_year: true
+    fields:
+      capital: money
+      reserves: money
+      intangible_assets: money
+      related_party_loans: money
+      long_term_borrowings: money
+      short_term_bank_borrowings: money
+      current_portion_long_term_debt: money
+      trade_payables: money
+      other_current_liabilities: money
+      inventory: money
+      receivables: money
+      cash: money
+      other_current_assets: money
+      fixed_assets: money
+      total_assets: money
+      total_liabilities_and_capital: money
+  gst_summary:
+    repeats: month
+    fields:
+      month: date
+      taxable_sales: money
+      tax: money
+  loan_list:
+    repeats: loan
+    fields:
+      lender: text
+      monthly_emi: money
+      outstanding: money
+  bank_statement:
+    repeats: transaction
+    fields:
+      date: date
+      narration: text
+      debit: money
+      credit: money
+      balance: money
