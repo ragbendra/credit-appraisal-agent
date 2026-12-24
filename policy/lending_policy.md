@@ -54,12 +54,6 @@ that the officer dismisses as not a loan is not counted.
 - Refer: above 0
 - Outside policy: never
 
-## P9 Amount requested
-The largest working capital loan covered by this policy.
-- Pass: at most ₹5 crore
-- Refer: never
-- Outside policy: above ₹5 crore
-
 ## G1 Order of results
 When several results apply, the first of these wins: error, insufficient information,
 outside policy, refer, within policy.

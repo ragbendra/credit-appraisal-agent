@@ -19,8 +19,6 @@ EXTRA = {
 def amount(value, unit):
     if unit == "percent":
         return f"{(Decimal(value) * 100).normalize():f}%"
-    if unit == "crore":
-        return f"₹{(Decimal(value) / 10_000_000).normalize():f} crore"
     if unit == "years":
         return f"{value} years"
     return value
@@ -37,8 +35,6 @@ def refer_band(rule):
     first = limit({"op": beyond_pass, "value": met["value"]}, unit)
     if outside is None:
         return first
-    if outside["value"] == met["value"]:
-        return "never"
     inside_outside = "<=" if lower_is_better else ">="
     second = limit({"op": inside_outside, "value": outside["value"]}, unit)
     return f"{first} and {second}" if lower_is_better else f"{second} and {first}"
