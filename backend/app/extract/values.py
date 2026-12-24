@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 VERIFIED, ESCALATED = "verified", "escalated"
+CONFIRMED = "confirmed"   # the officer says the document really says this
 
 
 @dataclass
