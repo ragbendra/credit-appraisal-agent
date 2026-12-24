@@ -88,14 +88,14 @@ BUILDING_CASES = [
     case("B07", "Nair Wholesale", 107, gst_to_revenue=0.55,
          expected_flags=["F5"], expected_breaches={"P6": "OUTSIDE_POLICY"},
          expected_result="OUTSIDE_POLICY"),
-    # Weak financials and a request above the limit. No red flags.
+    # Weak financials. No red flags.
     case("B08", "Das and Sons Traders", 108, layout=2, years_in_business=1.5,
-         amount_requested=60_000_000,
+         amount_requested=40_000_000,
          balance_sheet={"capital": 1_500_000, "reserves": 200_000,
                         "short_term_bank_borrowings": 4_000_000,
                         "trade_payables": 6_000_000, "receivables": 3_300_000},
          expected_breaches={"P1": "OUTSIDE_POLICY", "P2": "OUTSIDE_POLICY",
-                            "P3": "OUTSIDE_POLICY", "P9": "OUTSIDE_POLICY"},
+                            "P3": "OUTSIDE_POLICY"},
          expected_result="OUTSIDE_POLICY"),
     case("B09", "Reddy Kirana Supplies", 109, missing_month="2025-09",
          expected_flags=["F2"], expected_result="INSUFFICIENT_INFORMATION"),

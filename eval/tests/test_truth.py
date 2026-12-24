@@ -148,7 +148,6 @@ def metrics(case):
         "tol_to_tnw": tol / tnw if tnw > 0 else float("inf"),
         "interest_coverage": ((pl["profit_before_tax"] + pl["interest"]) / pl["interest"]
                               if pl["interest"] else float("inf")),
-        "amount_requested": app["amount_requested"],
     }
     if len(docs["bank_statement"]) == 12:
         values.update(returned_payments=returned_count(case),

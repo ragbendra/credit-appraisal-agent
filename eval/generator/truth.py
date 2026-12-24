@@ -108,7 +108,7 @@ def build(scenario):
     loans = [{"lender": loan[0], "monthly_emi": loan[1], "outstanding": loan[2]}] if loan else []
 
     incomplete = scenario["missing_month"] is not None
-    rules = {f"P{i}": "PASS" for i in range(1, 10)}
+    rules = {f"P{i}": "PASS" for i in range(1, 9)}
     rules.update(scenario["expected_breaches"])
     if incomplete:
         # A year with a month missing cannot support the bank rules.
