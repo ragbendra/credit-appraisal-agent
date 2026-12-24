@@ -7,6 +7,7 @@ import pytest
 
 from app import calc
 from app.calc import Figure
+from app.result import decide
 from app.rules import apply_policy
 
 BOOK = openpyxl.load_workbook(
@@ -107,3 +108,9 @@ def test_policy(case):
     for label in (key for key in cells if key[:1] == "P" and key[1:2].isdigit()):
         rule = label.split()[0]
         assert names.get(policy[rule], policy[rule]) == cells[label], label
+
+
+def test_case_result(case):
+    cells, *_, policy = case
+    flagged = [k for k, v in cells.items() if k[:1] == "F" and k[1:2].isdigit() and v == "Yes"]
+    assert decide(policy, flagged, unverified=[], confirmed=[]) == cells["Case result"]
