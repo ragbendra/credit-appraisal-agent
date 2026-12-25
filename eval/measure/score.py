@@ -5,6 +5,7 @@ An answer for one case is a plain dictionary:
      "values": {key: {"value": ..., "status": "verified" | "escalated"}}}
 Value keys are the ones `truth_values` returns.
 """
+
 from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
 
@@ -67,6 +68,7 @@ def split_rows(values):
 
 def align(expected, got):
     """Pair up rows by date and balance, so one missed row does not shift the rest."""
+
     def key(row, value_of):
         return (str(value_of(row.get("date"))), str(value_of(row.get("balance"))))
 
@@ -79,11 +81,11 @@ def align(expected, got):
     matcher = SequenceMatcher(
         a=[key(r, number) for r in expected],
         b=[key({k: v["value"] for k, v in r.items()}, number) for r in got],
-        autojunk=False)
+        autojunk=False,
+    )
     for _, a1, a2, b1, b2 in matcher.get_opcodes():
         for i in range(max(a2 - a1, b2 - b1)):
-            yield (expected[a1 + i] if a1 + i < a2 else None,
-                   got[b1 + i] if b1 + i < b2 else None)
+            yield (expected[a1 + i] if a1 + i < a2 else None, got[b1 + i] if b1 + i < b2 else None)
 
 
 def cells(case, answer):
@@ -97,9 +99,12 @@ def cells(case, answer):
         pairs = align(expected_rows.get(month, []), got_rows.get(month, []))
         for n, (want, have) in enumerate(pairs):
             for field in ROW_FIELDS:
-                yield ("bank", f"bank_statement.{month}.{n}.{field}",
-                       None if want is None else want[field],
-                       None if have is None else have.get(field))
+                yield (
+                    "bank",
+                    f"bank_statement.{month}.{n}.{field}",
+                    None if want is None else want[field],
+                    None if have is None else have.get(field),
+                )
 
 
 def measure(name, count, total):
@@ -113,9 +118,24 @@ def measure(name, count, total):
 
 def score(cases, answers):
     """Score answers ({case_id: answer}). A case with no answer counts as an error."""
-    n = dict.fromkeys(("field", "field_ok", "bank", "bank_ok", "verified",
-                       "verified_wrong", "answered", "escalated", "planted", "found",
-                       "raised", "problem", "reassured"), 0)
+    n = dict.fromkeys(
+        (
+            "field",
+            "field_ok",
+            "bank",
+            "bank_ok",
+            "verified",
+            "verified_wrong",
+            "answered",
+            "escalated",
+            "planted",
+            "found",
+            "raised",
+            "problem",
+            "reassured",
+        ),
+        0,
+    )
     failures = []
     for case in cases:
         case_id, expected = case["case_id"], case["expected"]
@@ -134,24 +154,36 @@ def score(cases, answers):
                     n["verified"] += 1
                     n["verified_wrong"] += not ok
             if not ok:
-                failures.append({"case": case_id, "kind": "value", "item": key,
-                                 "expected": want,
-                                 "got": None if have is None else have["value"]})
+                failures.append(
+                    {
+                        "case": case_id,
+                        "kind": "value",
+                        "item": key,
+                        "expected": want,
+                        "got": None if have is None else have["value"],
+                    }
+                )
 
         planted, raised = set(expected["flags"]), set(answer["flags"])
         n["planted"] += len(planted)
         n["raised"] += len(raised)
         n["found"] += len(planted & raised)
-        for kind, flags in (("flag_missed", planted - raised),
-                            ("flag_false", raised - planted)):
+        for kind, flags in (("flag_missed", planted - raised), ("flag_false", raised - planted)):
             failures += [{"case": case_id, "kind": kind, "item": f} for f in sorted(flags)]
 
         if expected["result"] != "WITHIN_POLICY":
             n["problem"] += 1
             n["reassured"] += answer["result"] == "WITHIN_POLICY"
         if answer["result"] != expected["result"]:
-            failures.append({"case": case_id, "kind": "result", "item": "result",
-                             "expected": expected["result"], "got": answer["result"]})
+            failures.append(
+                {
+                    "case": case_id,
+                    "kind": "result",
+                    "item": "result",
+                    "expected": expected["result"],
+                    "got": answer["result"],
+                }
+            )
 
     measures = {
         "field_accuracy": measure("field_accuracy", n["field_ok"], n["field"]),

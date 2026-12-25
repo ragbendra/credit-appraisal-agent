@@ -1,4 +1,5 @@
 """Build the correct answers for a scenario. PDFs are made from this, never the reverse."""
+
 import random
 import string
 
@@ -6,13 +7,29 @@ from eval.generator import bank
 
 GST_RATE = 0.05
 INTEREST_RATE = 0.11
-BORROWINGS = ("short_term_bank_borrowings", "long_term_borrowings",
-              "current_portion_long_term_debt")
-LIABILITY_SIDE = ("capital", "reserves", "long_term_borrowings",
-                  "short_term_bank_borrowings", "current_portion_long_term_debt",
-                  "trade_payables", "other_current_liabilities")
-ASSET_SIDE = ("intangible_assets", "related_party_loans", "inventory", "receivables",
-              "cash", "other_current_assets", "fixed_assets")
+BORROWINGS = (
+    "short_term_bank_borrowings",
+    "long_term_borrowings",
+    "current_portion_long_term_debt",
+)
+LIABILITY_SIDE = (
+    "capital",
+    "reserves",
+    "long_term_borrowings",
+    "short_term_bank_borrowings",
+    "current_portion_long_term_debt",
+    "trade_payables",
+    "other_current_liabilities",
+)
+ASSET_SIDE = (
+    "intangible_assets",
+    "related_party_loans",
+    "inventory",
+    "receivables",
+    "cash",
+    "other_current_assets",
+    "fixed_assets",
+)
 
 
 def make_pan(rng):
@@ -34,10 +51,16 @@ def profit_and_loss(scenario, revenue, borrowed):
         "depreciation": scenario["depreciation"],
     }
     values["profit_before_tax"] = (
-        values["revenue"] + values["other_income"] - values["cost_of_goods_sold"]
-        - values["expenses"] - values["interest"] - values["depreciation"])
+        values["revenue"]
+        + values["other_income"]
+        - values["cost_of_goods_sold"]
+        - values["expenses"]
+        - values["interest"]
+        - values["depreciation"]
+    )
     values["profit_after_tax"] = values["profit_before_tax"] - max(
-        0, round(values["profit_before_tax"] * 0.2))
+        0, round(values["profit_before_tax"] * 0.2)
+    )
     return values
 
 
@@ -74,8 +97,7 @@ def build(scenario):
     expected_receipts = revenue + tax - receivables_increase
     adjusted_credits = round(expected_receipts * (1 - scenario["bank_gap"]))
 
-    opening, rows = bank.with_balances(
-        bank.planned_rows(scenario, adjusted_credits, rng), rng)
+    opening, rows = bank.with_balances(bank.planned_rows(scenario, adjusted_credits, rng), rng)
     months = bank.statements(opening, rows)
     closing_balance = months[-1]["closing"]
 
@@ -85,9 +107,11 @@ def build(scenario):
 
     cash_in_hand = 150_000
     sheet = balance_sheet(items, closing_balance + cash_in_hand)
-    previous_items = {**items,
-                      "receivables": scenario["previous_receivables"],
-                      "reserves": items["reserves"] - latest["profit_after_tax"]}
+    previous_items = {
+        **items,
+        "receivables": scenario["previous_receivables"],
+        "reserves": items["reserves"] - latest["profit_after_tax"],
+    }
     previous_sheet = balance_sheet(previous_items, opening + cash_in_hand)
 
     if scenario["balance_sheet_error"]:
@@ -98,11 +122,13 @@ def build(scenario):
     if scenario["missing_month"]:
         months = [m for m in months if m["month"] != scenario["missing_month"]]
 
-    taxable = bank.split(round(revenue * scenario["gst_to_revenue"]),
-                         bank.month_weights(scenario, rng))
-    gst = [{"month": f"{y}-{m:02d}", "taxable_sales": amount,
-            "tax": round(amount * GST_RATE)}
-           for (y, m), amount in zip(bank.MONTHS, taxable)]
+    taxable = bank.split(
+        round(revenue * scenario["gst_to_revenue"]), bank.month_weights(scenario, rng)
+    )
+    gst = [
+        {"month": f"{y}-{m:02d}", "taxable_sales": amount, "tax": round(amount * GST_RATE)}
+        for (y, m), amount in zip(bank.MONTHS, taxable)
+    ]
 
     loan = scenario["declared_loan"]
     loans = [{"lender": loan[0], "monthly_emi": loan[1], "outstanding": loan[2]}] if loan else []

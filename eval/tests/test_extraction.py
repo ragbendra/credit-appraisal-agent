@@ -2,6 +2,7 @@
 
 This shows the code around the model is right. It says nothing about a real model.
 """
+
 import json
 import re
 
@@ -17,24 +18,45 @@ from eval.generator.truth import build
 from eval.measure.score import score
 
 FIELD_OF = {label: key for key, label in LABELS.items()} | {
-    "Business name": "business_name", "PAN": "pan",
-    "Years in business": "years_in_business", "Loan amount requested": "amount_requested",
-    "Expected sales next year": "expected_sales", "Taxable sales": "taxable_sales",
-    "Tax": "tax", "Lender": "lender", "Monthly EMI": "monthly_emi",
-    "Outstanding": "outstanding"}
+    "Business name": "business_name",
+    "PAN": "pan",
+    "Years in business": "years_in_business",
+    "Loan amount requested": "amount_requested",
+    "Expected sales next year": "expected_sales",
+    "Taxable sales": "taxable_sales",
+    "Tax": "tax",
+    "Lender": "lender",
+    "Monthly EMI": "monthly_emi",
+    "Outstanding": "outstanding",
+}
 
 
 class PerfectModel:
     def generate(self, model, instructions, content, schema):
         if "column headings" in instructions:
             if "Txn Date" in content:
-                return json.dumps({"date": "Txn Date", "narration": "Particulars",
-                                   "balance": "Balance", "amount": "Amount",
-                                   "direction": "Dr/Cr"}), 0
-            return json.dumps({"date": "Date", "narration": "Narration", "debit": "Debit",
-                               "credit": "Credit", "balance": "Balance"}), 0
-        rows = [line.split(" | ") for line in
-                re.findall(r"^.* \| .*$", content.split("TABLE ROWS")[1], re.M)]
+                return json.dumps(
+                    {
+                        "date": "Txn Date",
+                        "narration": "Particulars",
+                        "balance": "Balance",
+                        "amount": "Amount",
+                        "direction": "Dr/Cr",
+                    }
+                ), 0
+            return json.dumps(
+                {
+                    "date": "Date",
+                    "narration": "Narration",
+                    "debit": "Debit",
+                    "credit": "Credit",
+                    "balance": "Balance",
+                }
+            ), 0
+        rows = [
+            line.split(" | ")
+            for line in re.findall(r"^.* \| .*$", content.split("TABLE ROWS")[1], re.M)
+        ]
         header, found = rows[0], []
         for row in rows[1:]:
             if row[0] == "Total":
@@ -48,8 +70,9 @@ class PerfectModel:
                     field = FIELD_OF[column]
                 else:
                     continue
-                found.append({"field": field, "label": row[0], "column": column,
-                              "text": text, "page": 1})
+                found.append(
+                    {"field": field, "label": row[0], "column": column, "text": text, "page": 1}
+                )
         return json.dumps({"values": found}), 0
 
 
@@ -61,7 +84,8 @@ def readings(tmp_path_factory):
         folder = tmp_path_factory.mktemp(case["case_id"])
         render(case, folder)
         results[case["case_id"]] = read_case(
-            sorted(folder.glob("*.pdf")), Gateway(PerfectModel(), "fake"))
+            sorted(folder.glob("*.pdf")), Gateway(PerfectModel(), "fake")
+        )
         cases.append(case)
     return cases, results
 
@@ -69,10 +93,14 @@ def readings(tmp_path_factory):
 def test_every_value_is_read(readings):
     cases, results = readings
     answers = {
-        case_id: {"case_id": case_id, "result": "", "flags": [],
-                  "values": {k: {"value": v.value, "status": v.status}
-                             for k, v in r.values.items()}}
-        for case_id, r in results.items()}
+        case_id: {
+            "case_id": case_id,
+            "result": "",
+            "flags": [],
+            "values": {k: {"value": v.value, "status": v.status} for k, v in r.values.items()},
+        }
+        for case_id, r in results.items()
+    }
     report = score(cases, answers)
     measures = report["measures"]
     assert [f for f in report["failures"] if f["kind"] == "value"] == []
@@ -83,8 +111,9 @@ def test_every_value_is_read(readings):
 
 
 def test_only_the_planted_problems_fail_a_check(readings):
-    failed = {case_id: sorted(c.id for c in r.checks if not c.ok)
-              for case_id, r in readings[1].items()}
+    failed = {
+        case_id: sorted(c.id for c in r.checks if not c.ok) for case_id, r in readings[1].items()
+    }
     assert failed.pop("B09") == ["bank_months"]
     assert failed.pop("B10") == ["balance_sheet:2025-26", "bank_rows"]
     assert all(v == [] for v in failed.values()), failed
@@ -104,14 +133,18 @@ def assessed(readings, case_id):
     reading = readings[1][case_id]
     rows = from_values(reading.values)[0]
     truth = next(c for c in readings[0] if c["case_id"] == case_id)
-    known = {r["narration"]: r["category"]
-             for m in truth["documents"]["bank_statement"] for r in m["rows"]}
+    known = {
+        r["narration"]: r["category"]
+        for m in truth["documents"]["bank_statement"]
+        for r in m["rows"]
+    }
 
     class Sorter:
         def generate(self, model, instructions, content, schema):
             lines = [line.split(" | ") for line in content.splitlines()]
-            return json.dumps({"items": [{"id": int(i), "category": known[n]}
-                                         for i, _, n in lines]}), 0
+            return json.dumps(
+                {"items": [{"id": int(i), "category": known[n]} for i, _, n in lines]}
+            ), 0
 
     sort_transactions(rows, Gateway(Sorter(), "fake"))
     return truth, reading, rows, assess(reading, rows)

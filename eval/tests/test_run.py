@@ -1,4 +1,5 @@
 """The measuring run, with fake models."""
+
 import json
 
 import pytest
@@ -9,18 +10,21 @@ from eval.generator.scenarios import BUILDING_CASES
 from eval.generator.truth import build
 from eval.tests.test_extraction import PerfectModel
 
-CATEGORY = {row["narration"]: row["category"]
-            for scenario in BUILDING_CASES
-            for month in build(scenario)["documents"]["bank_statement"]
-            for row in month["rows"]}
+CATEGORY = {
+    row["narration"]: row["category"]
+    for scenario in BUILDING_CASES
+    for month in build(scenario)["documents"]["bank_statement"]
+    for row in month["rows"]
+}
 
 
 class Perfect(PerfectModel):
     def generate(self, model, instructions, content, schema):
         if instructions.startswith("Sort bank transactions"):
             lines = [line.split(" | ") for line in content.splitlines()]
-            return json.dumps({"items": [{"id": int(i), "category": CATEGORY[n]}
-                                         for i, _, n in lines]}), 0
+            return json.dumps(
+                {"items": [{"id": int(i), "category": CATEGORY[n]} for i, _, n in lines]}
+            ), 0
         return super().generate(model, instructions, content, schema)
 
 
@@ -60,8 +64,7 @@ def test_a_model_that_is_down_is_an_error_and_not_a_measurement(tmp_path):
 
 
 def test_values_are_still_measured_when_sorting_fails(tmp_path):
-    report = runner.run(BUILDING_CASES[:1], tmp_path, gateway(SortingDown()),
-                        say=lambda t: None)
+    report = runner.run(BUILDING_CASES[:1], tmp_path, gateway(SortingDown()), say=lambda t: None)
     assert report["cases"][0]["got"] == "ERROR"
     assert report["measures"]["field_accuracy"]["ratio"] == 1
 

@@ -3,6 +3,7 @@
 Two layouts differ in bank columns, date style and how balances are written.
 Run `python -m eval.generator.pdfs eval/out` to write the building cases.
 """
+
 import sys
 from datetime import date
 from pathlib import Path
@@ -67,29 +68,41 @@ def in_words(value):
 
 def write(path, title, application, subtitle, rows, widths, note=None):
     styles = getSampleStyleSheet()
-    header = (f"{application['business_name']} | PAN: {application['pan']}")
+    header = f"{application['business_name']} | PAN: {application['pan']}"
     table = Table(rows, colWidths=widths, repeatRows=1)
-    table.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("FONTNAME", (0, 0), (-1, -1), "Helvetica"),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 8),
-    ]))
-    story = [Paragraph(title, styles["Title"]), Paragraph(escape(header), styles["Normal"]),
-             Paragraph(subtitle, styles["Normal"]), Spacer(1, 12), table]
+    table.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("FONTNAME", (0, 0), (-1, -1), "Helvetica"),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ]
+        )
+    )
+    story = [
+        Paragraph(title, styles["Title"]),
+        Paragraph(escape(header), styles["Normal"]),
+        Paragraph(subtitle, styles["Normal"]),
+        Spacer(1, 12),
+        table,
+    ]
     if note:
         story += [Spacer(1, 8), Paragraph(note, styles["Normal"])]
-    SimpleDocTemplate(str(path), pagesize=A4, leftMargin=30, rightMargin=30,
-                      invariant=1).build(story)
+    SimpleDocTemplate(str(path), pagesize=A4, leftMargin=30, rightMargin=30, invariant=1).build(
+        story
+    )
 
 
 def application_pdf(path, app):
-    rows = [["Field", "Value"],
-            ["Business name", app["business_name"]],
-            ["PAN", app["pan"]],
-            ["Years in business", f"{app['years_in_business']:g}"],
-            ["Loan amount requested", in_words(app["amount_requested"])],
-            ["Expected sales next year", in_words(app["expected_sales"])]]
+    rows = [
+        ["Field", "Value"],
+        ["Business name", app["business_name"]],
+        ["PAN", app["pan"]],
+        ["Years in business", f"{app['years_in_business']:g}"],
+        ["Loan amount requested", in_words(app["amount_requested"])],
+        ["Expected sales next year", in_words(app["expected_sales"])],
+    ]
     write(path, "Loan Application Form", app, "Working capital loan", rows, [200, 250])
 
 
@@ -114,17 +127,29 @@ def month_name(month):
 
 def gst_pdf(path, app, months):
     rows = [["Month", "Taxable sales", "Tax"]]
-    rows += [[month_name(m["month"]), indian(m["taxable_sales"]), indian(m["tax"])]
-             for m in months]
-    rows.append(["Total", indian(sum(m["taxable_sales"] for m in months)),
-                 indian(sum(m["tax"] for m in months))])
-    write(path, "GST Sales Summary", app, "Financial year 2025-26, amounts in Rs.", rows,
-          [150, 150, 150])
+    rows += [[month_name(m["month"]), indian(m["taxable_sales"]), indian(m["tax"])] for m in months]
+    rows.append(
+        [
+            "Total",
+            indian(sum(m["taxable_sales"] for m in months)),
+            indian(sum(m["tax"] for m in months)),
+        ]
+    )
+    write(
+        path,
+        "GST Sales Summary",
+        app,
+        "Financial year 2025-26, amounts in Rs.",
+        rows,
+        [150, 150, 150],
+    )
 
 
 def loan_list_pdf(path, app, loans):
     rows = [["Lender", "Monthly EMI", "Outstanding"]]
-    rows += [[l["lender"], indian(l["monthly_emi"]), indian(l["outstanding"])] for l in loans]
+    rows += [
+        [loan["lender"], indian(loan["monthly_emi"]), indian(loan["outstanding"])] for loan in loans
+    ]
     note = None if loans else "No existing loans."
     write(path, "List of Existing Loans", app, "Amounts in Rs.", rows, [220, 120, 120], note)
 
@@ -133,26 +158,37 @@ def bank_pdf(path, app, month, layout):
     if layout == 1:
         rows = [["Date", "Narration", "Debit", "Credit", "Balance"]]
         for r in month["rows"]:
-            rows.append([
-                date.fromisoformat(r["date"]).strftime("%d/%m/%Y"), r["narration"],
-                indian(r["debit"], True) if r["debit"] else "",
-                indian(r["credit"], True) if r["credit"] else "",
-                indian(r["balance"], True)])
+            rows.append(
+                [
+                    date.fromisoformat(r["date"]).strftime("%d/%m/%Y"),
+                    r["narration"],
+                    indian(r["debit"], True) if r["debit"] else "",
+                    indian(r["credit"], True) if r["credit"] else "",
+                    indian(r["balance"], True),
+                ]
+            )
         widths = [55, 260, 70, 70, 75]
         balances = [indian(month[k], True) for k in ("opening", "closing")]
         title = "Sahyadri Bank - Account Statement"
     else:
         rows = [["Txn Date", "Particulars", "Amount", "Dr/Cr", "Balance"]]
         for r in month["rows"]:
-            rows.append([
-                date.fromisoformat(r["date"]).strftime("%d-%b-%Y"), r["narration"],
-                indian(r["debit"] or r["credit"], True), "Dr" if r["debit"] else "Cr",
-                f"{indian(r['balance'], True)} Cr"])
+            rows.append(
+                [
+                    date.fromisoformat(r["date"]).strftime("%d-%b-%Y"),
+                    r["narration"],
+                    indian(r["debit"] or r["credit"], True),
+                    "Dr" if r["debit"] else "Cr",
+                    f"{indian(r['balance'], True)} Cr",
+                ]
+            )
         widths = [60, 265, 75, 35, 90]
         balances = [f"{indian(month[k], True)} Cr" for k in ("opening", "closing")]
         title = "Narmada Co-operative Bank - Statement of Account"
-    subtitle = (f"Period: {month_name(month['month'])}<br/>"
-                f"Opening balance: {balances[0]}<br/>Closing balance: {balances[1]}")
+    subtitle = (
+        f"Period: {month_name(month['month'])}<br/>"
+        f"Opening balance: {balances[0]}<br/>Closing balance: {balances[1]}"
+    )
     write(path, title, app, subtitle, rows, widths)
 
 

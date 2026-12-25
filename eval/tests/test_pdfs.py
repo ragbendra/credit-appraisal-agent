@@ -2,6 +2,7 @@
 
 The reading code here is separate from the writing code on purpose.
 """
+
 import re
 from datetime import datetime
 
@@ -81,16 +82,23 @@ def test_statements(rendered, name):
 def test_gst(rendered):
     case, folder = rendered
     rows = read(folder / "gst_summary.pdf")[1][1:-1]
-    got = [{"month": datetime.strptime(r[0], "%b %Y").strftime("%Y-%m"),
-            "taxable_sales": number(r[1]), "tax": number(r[2])} for r in rows]
+    got = [
+        {
+            "month": datetime.strptime(r[0], "%b %Y").strftime("%Y-%m"),
+            "taxable_sales": number(r[1]),
+            "tax": number(r[2]),
+        }
+        for r in rows
+    ]
     assert got == case["documents"]["gst_summary"]
 
 
 def test_loan_list(rendered):
     case, folder = rendered
     text, rows = read(folder / "loan_list.pdf")
-    got = [{"lender": r[0], "monthly_emi": number(r[1]), "outstanding": number(r[2])}
-           for r in rows[1:]]
+    got = [
+        {"lender": r[0], "monthly_emi": number(r[1]), "outstanding": number(r[2])} for r in rows[1:]
+    ]
     assert got == case["documents"]["loan_list"]
     assert ("No existing loans" in text) == (not got)
 
@@ -111,8 +119,10 @@ def test_bank_statements(rendered):
                 day = datetime.strptime(r[0], "%d-%b-%Y")
                 debit, credit = (number(r[2]) if r[3] == side else 0 for side in ("Dr", "Cr"))
             got.append((day.date().isoformat(), r[1], debit, credit, number(r[4])))
-        assert got == [(r["date"], r["narration"], r["debit"], r["credit"], r["balance"])
-                       for r in month["rows"]]
+        assert got == [
+            (r["date"], r["narration"], r["debit"], r["credit"], r["balance"])
+            for r in month["rows"]
+        ]
 
 
 def test_amount_writing():

@@ -8,10 +8,12 @@ CASES = [build(s) for s in BUILDING_CASES]
 
 
 def perfect(case):
-    return {"case_id": case["case_id"], "result": case["expected"]["result"],
-            "flags": list(case["expected"]["flags"]),
-            "values": {k: {"value": v, "status": "verified"}
-                       for k, v in truth_values(case).items()}}
+    return {
+        "case_id": case["case_id"],
+        "result": case["expected"]["result"],
+        "flags": list(case["expected"]["flags"]),
+        "values": {k: {"value": v, "status": "verified"} for k, v in truth_values(case).items()},
+    }
 
 
 @pytest.fixture
@@ -74,7 +76,9 @@ def test_missed_and_false_flags(answers):
     planted = sum(len(c["expected"]["flags"]) for c in CASES)
     assert (got["flag_recall"]["count"], got["flag_recall"]["total"]) == (planted - 1, planted)
     assert (got["flag_precision"]["count"], got["flag_precision"]["total"]) == (
-        planted - 1, planted)
+        planted - 1,
+        planted,
+    )
 
 
 def test_problem_case_shown_as_clean(answers):

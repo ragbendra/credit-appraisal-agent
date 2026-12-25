@@ -5,6 +5,7 @@
 Needs GEMINI_API_KEY and LLM_MODEL. Model replies are kept in eval/out/cache,
 so a run that stops part way (for example on a daily limit) can be repeated.
 """
+
 import json
 import sys
 from pathlib import Path
@@ -42,8 +43,9 @@ def run_case(case, folder, gateway):
     try:
         reading = read_case(sorted(folder.glob("*.pdf")), gateway)
         # Kept before sorting, so what was read is still measured if sorting fails.
-        answer["values"] = {k: {"value": v.value, "status": v.status}
-                            for k, v in reading.values.items()}
+        answer["values"] = {
+            k: {"value": v.value, "status": v.status} for k, v in reading.values.items()
+        }
         notes += [f"missing document: {k}" for k in reading.missing_documents]
         notes += [f"file not used: {Path(f).name}" for f in reading.unused_files]
         rows = from_values(reading.values)[0]
@@ -69,9 +71,14 @@ def run(scenarios, out, gateway, say=print):
         cases.append(case)
         answers[case_id] = answer
         expected = case["expected"]
-        line = {"case": case_id, "expected": expected["result"], "got": answer["result"],
-                "expected_after_officer": expected["result_if_confirmed"],
-                "got_after_officer": after_officer, "notes": notes}
+        line = {
+            "case": case_id,
+            "expected": expected["result"],
+            "got": answer["result"],
+            "expected_after_officer": expected["result_if_confirmed"],
+            "got_after_officer": after_officer,
+            "notes": notes,
+        }
         per_case.append(line)
         say(describe(line))
     report = score(cases, answers)
@@ -83,41 +90,47 @@ def run(scenarios, out, gateway, say=print):
         "tokens": sum(c.get("tokens") or 0 for c in gateway.calls),
     }
     out.mkdir(parents=True, exist_ok=True)
-    (out / "report.json").write_text(json.dumps(report, indent=2, default=str),
-                                     encoding="utf-8")
+    (out / "report.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     return report
 
 
 def describe(line):
     text = f"{line['case']}: expected {line['expected']}, got {line['got']}"
     if line["expected_after_officer"]:
-        text += (f"; after officer: expected {line['expected_after_officer']}, "
-                 f"got {line['got_after_officer']}")
+        text += (
+            f"; after officer: expected {line['expected_after_officer']}, "
+            f"got {line['got_after_officer']}"
+        )
     if line["got"] != line["expected"]:
         text += "".join(f"\n    {note}" for note in line["notes"][:8])
     return text
 
 
 def summary(report, shown=40):
-    lines = [f"\nModel: {report['model']}   calls sent: {report['calls']['sent']}, "
-             f"from cache: {report['calls']['from_cache']}, "
-             f"tokens: {report['calls']['tokens']}"]
+    lines = [
+        f"\nModel: {report['model']}   calls sent: {report['calls']['sent']}, "
+        f"from cache: {report['calls']['from_cache']}, "
+        f"tokens: {report['calls']['tokens']}"
+    ]
     errors = sum(c["got"] == ERROR for c in report["cases"])
     if errors:
-        lines.append(f"{errors} case(s) ended in ERROR, so these figures are NOT a "
-                     "measurement. Fix the cause and run again.")
+        lines.append(
+            f"{errors} case(s) ended in ERROR, so these figures are NOT a "
+            "measurement. Fix the cause and run again."
+        )
     lines.append("")
     for name, m in report["measures"].items():
         ratio = "n/a" if m["ratio"] is None else f"{float(m['ratio']):.2%}"
         met = {True: "met", False: "MISSED", None: "not measured"}[m["met"]]
         direction, target = TARGETS[name]
-        lines.append(f"{name:20} {m['count']:>5} of {m['total']:<5} {ratio:>8}   "
-                     f"target {direction} {float(target):.1%}  {met}")
+        lines.append(
+            f"{name:20} {m['count']:>5} of {m['total']:<5} {ratio:>8}   "
+            f"target {direction} {float(target):.1%}  {met}"
+        )
     failures = report["failures"]
     lines.append(f"\nFailures: {len(failures)}")
     for f in failures[:shown]:
-        detail = (f" expected {f['expected']!r}, got {f['got']!r}"
-                  if "expected" in f else "")
+        detail = f" expected {f['expected']!r}, got {f['got']!r}" if "expected" in f else ""
         lines.append(f"  {f['case']} {f['kind']} {f['item']}{detail}")
     if len(failures) > shown:
         lines.append(f"  ... {len(failures) - shown} more in eval/out/report.json")
@@ -129,8 +142,7 @@ def main():
         gateway = Gateway.from_env(cache_dir=OUT / "cache")
     except ModelError as error:
         sys.exit(str(error))
-    print(summary(run(BUILDING_CASES, OUT, gateway,
-                      say=lambda text: print(text, flush=True))))
+    print(summary(run(BUILDING_CASES, OUT, gateway, say=lambda text: print(text, flush=True))))
 
 
 if __name__ == "__main__":
