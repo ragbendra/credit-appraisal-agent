@@ -42,18 +42,27 @@ jobs:
       # No API key is set, and every test uses a fake model.
       - name: Backend tests (includes policy text against rules.yaml)
         run: python -m pytest backend/tests
+        env:
+          TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       - name: Generator and measuring tests (building cases only)
         run: python -m pytest eval/tests
 
   docker:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Use the example settings
         run: cp .env.example .env
+      - name: Build the images
+        run: docker compose build
       - name: Start the services and wait until healthy
         run: docker compose up -d --wait --wait-timeout 120
+      - name: Check that the api can write to the database
+        run: >-
+          curl --fail-with-body -X POST http://127.0.0.1:8000/cases
+          -H "Idempotency-Key: ci" -H "Content-Type: application/json"
+          -d '{"name": "CI check"}'
       - name: Check that pgvector can be enabled
         run: >-
           docker compose exec -T db sh -c
