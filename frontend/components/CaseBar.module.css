@@ -1,0 +1,41 @@
+.bar {
+  position: sticky;
+  top: 57px; /* just under the site header */
+  z-index: 1;
+  background: var(--rule-soft);
+  border-bottom: 1px solid var(--ink);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 41px;
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tab {
+  padding: 4px 16px;
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-current="page"] {
+  border-color: var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}

@@ -1,0 +1,18 @@
+.skeleton {
+  display: inline-block;
+  vertical-align: middle;
+  background: var(--rule-soft);
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.error {
+  border-left: 4px solid var(--red);
+  background: var(--red-tint);
+  padding: 16px;
+}

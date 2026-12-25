@@ -1,0 +1,148 @@
+:root {
+  --desk: #dde3e8;
+  --paper: #ffffff;
+  --ink: #16233a;
+  --muted: #525f78;
+  --rule: #c1c7cc;
+  --rule-soft: #ecf1f7;
+  --highlighter: #ffe45c;
+  --red: #c8312b;
+  --red-tint: #ffedea;
+  --green: #1f7a5a;
+  --green-tint: #f4fff7;
+  --display: "Bricolage Grotesque Variable", sans-serif;
+  --body: "IBM Plex Sans", sans-serif;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 1280px;
+  background: var(--desk);
+  color: var(--ink);
+  font: 400 14px/20px var(--body);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.headline-lg {
+  font: 700 24px/30px var(--display);
+  letter-spacing: -0.25px;
+}
+
+.headline {
+  font: 700 18px/24px var(--display);
+}
+
+.label {
+  font: 600 12px/16px var(--body);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.small {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* The header and case tabs stay in place while the content scrolls. */
+body > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Tables are ledgers: a heavy line under the headings, thin lines between rows. */
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.ledger th {
+  padding: 8px;
+  border-bottom: 2px solid var(--ink);
+  color: var(--muted);
+  font: 600 12px/16px var(--body);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.ledger td {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ledger :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.ledger :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.ledger .amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ledger tr[data-highlight] td {
+  background: var(--highlighter);
+}
+
+/* A page or tab change moves only the content below the header. */
+.page-enter {
+  animation: page-enter var(--t-page) var(--ease) both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--page-slide));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

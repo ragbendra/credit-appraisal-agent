@@ -1,0 +1,46 @@
+.header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 56px;
+}
+
+.brand {
+  font: 700 18px/24px var(--display);
+  letter-spacing: -0.25px;
+}
+
+.caseNumber {
+  margin-left: auto;
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  background: var(--rule);
+}
+
+.nav {
+  display: flex;
+  gap: 24px;
+}
+
+.link {
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  padding-bottom: 4px;
+}
+
+.link:hover {
+  color: var(--ink);
+}
+
+.link[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}

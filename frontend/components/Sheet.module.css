@@ -1,0 +1,6 @@
+.sheet {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  box-shadow: 3px 3px 0 var(--rule);
+  padding: 32px;
+}
