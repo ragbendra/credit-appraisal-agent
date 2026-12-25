@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 VERIFIED, ESCALATED = "verified", "escalated"
 CONFIRMED = "confirmed"  # the officer says the document really says this
+CORRECTED = "corrected"  # the officer fixed a value that was read wrongly
 
 
 @dataclass
@@ -17,13 +18,29 @@ class Value:
     document: str | None = None
     page: int | None = None
     box: tuple | None = None
+    problem: str | None = None  # what reading itself found doubtful
+    officer: str | None = None  # CONFIRMED or CORRECTED
 
     def escalate(self, reason):
-        self.status, self.reason = ESCALATED, reason
+        self.status, self.reason, self.problem = ESCALATED, reason, reason
 
 
 def missing(key, document, reason):
-    return Value(key, document=document, status=ESCALATED, reason=reason)
+    return Value(key, document=document, status=ESCALATED, reason=reason, problem=reason)
+
+
+def settle(values, checks):
+    """Set each status from the officer's action, reading's own doubt and failed checks."""
+    failed = {key: c.message for c in checks if not c.ok for key in c.keys}
+    for key, value in values.items():
+        if value.officer:
+            value.status, value.reason = value.officer, None
+        elif value.problem:
+            value.status, value.reason = ESCALATED, value.problem
+        elif key in failed:
+            value.status, value.reason = ESCALATED, f"check failed: {failed[key]}"
+        else:
+            value.status, value.reason = VERIFIED, None
 
 
 def parse_date(text, formats=("%d/%m/%Y", "%d-%b-%Y", "%d-%m-%Y")):

@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from app import checks
 from app.extract import bank, documents
 from app.extract.pdf import read_pdf
+from app.extract.values import settle
 
 REQUIRED = (
     "application",
@@ -23,6 +24,7 @@ class Reading:
     missing_documents: list = field(default_factory=list)
     unused_files: list = field(default_factory=list)  # not identified or not readable
     pages: dict = field(default_factory=dict)  # file name -> page sizes
+    context: dict = field(default_factory=dict)  # what the checks need to run again
 
 
 def read_case(paths, gateway):
@@ -78,27 +80,23 @@ def read_case(paths, gateway):
                 else:
                     months.append(month)
                     values.update(found)
-        done = [
-            checks.bank_rows(values, sorted(months)),
-            checks.bank_months(values, months, latest, duplicates),
-            *checks.statement_checks(values, sheet_years),
-            *checks.identity(values, [d for found in by_kind.values() for d in found]),
-        ]
-        if profit_years and sheet_years:
-            done.append(checks.same_years(profit_years, sheet_years))
-        return values, done
+        context = {
+            "months": months,
+            "duplicates": duplicates,
+            "profit_years": profit_years,
+            "sheet_years": sheet_years,
+            "texts": {d.name: d.pages for found in by_kind.values() for d in found},
+        }
+        return values, checks.run_all(values, context), context
 
     unused_before = list(result.unused_files)
-    values, done = attempt(retry=set())
+    values, done, context = attempt(retry=set())
     doubtful = {v.document for v in values.values() if v.status == "escalated"}
     doubtful |= {values[k].document for c in done if not c.ok for k in c.keys if k in values}
     if doubtful:
         result.unused_files = unused_before
-        values, done = attempt(retry=doubtful)
+        values, done, context = attempt(retry=doubtful)
 
-    for check in done:
-        for key in check.keys:
-            if key in values:
-                values[key].escalate(f"check failed: {check.message}")
-    result.values, result.checks = values, done
+    settle(values, done)
+    result.values, result.checks, result.context = values, done, context
     return result

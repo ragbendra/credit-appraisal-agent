@@ -47,9 +47,10 @@ class Pdf:
         return kinds.pop() if len(kinds) == 1 else None
 
 
-def read_pdf(path):
-    document = Pdf(Path(path).name)
-    with pdfplumber.open(path) as pdf:
+def read_pdf(source, name=None):
+    """source is a path, or an open file together with its name."""
+    document = Pdf(name or Path(source).name)
+    with pdfplumber.open(source) as pdf:
         for number, page in enumerate(pdf.pages, 1):
             document.pages.append(page.extract_text() or "")
             document.sizes.append((float(page.width), float(page.height)))

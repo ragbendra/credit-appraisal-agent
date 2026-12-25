@@ -114,17 +114,20 @@ def statement_checks(values, years):
     return checks
 
 
-def identity(values, documents):
-    """The applicant's name and PAN must appear on every document."""
+def identity(values, texts):
+    """The applicant's name and PAN must appear on every document.
+
+    texts maps a file name to the text of its pages.
+    """
     wanted = {f: number(values, f"application.{f}") for f in ("business_name", "pan")}
     checks = []
     for name, value in wanted.items():
         if value is None:
             continue
         without = [
-            d.name
-            for d in documents
-            if value.lower() not in " ".join(" ".join(d.pages).split()).lower()
+            document
+            for document, pages in texts.items()
+            if value.lower() not in " ".join(" ".join(pages).split()).lower()
         ]
         checks.append(
             Check(
@@ -140,3 +143,19 @@ def identity(values, documents):
 def same_years(profit_years, sheet_years):
     ok = profit_years == sheet_years and len(profit_years) == 2
     return Check("periods", ok, f"profit and loss {profit_years}, balance sheet {sheet_years}")
+
+
+def run_all(values, context):
+    """Every check. context is what reading noted about the files (see Reading)."""
+    months, years = context["months"], context["sheet_years"]
+    profit_years = context["profit_years"]
+    latest = max(profit_years + years, default=None)
+    done = [
+        bank_rows(values, sorted(months)),
+        bank_months(values, months, latest, context["duplicates"]),
+        *statement_checks(values, years),
+        *identity(values, context["texts"]),
+    ]
+    if profit_years and years:
+        done.append(same_years(profit_years, years))
+    return done

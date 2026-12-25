@@ -107,6 +107,19 @@ def from_values(values):
     return result, complete
 
 
+def keep_categories(transactions, earlier):
+    """Sort again after a correction without the model. earlier maps a key to
+    (narration, money in?, category) from the last sorting.
+    """
+    for item in transactions:
+        before = earlier.get(item.key)
+        if before and before[:2] == (item.narration, item.credit > 0):
+            item.category = before[2]
+        else:
+            item.category = fixed_category(item) or UNKNOWN
+    return transactions
+
+
 def sort_transactions(transactions, gateway, batch=100):
     """Fill in each category. Repeated narrations are asked about once."""
     left = {}
