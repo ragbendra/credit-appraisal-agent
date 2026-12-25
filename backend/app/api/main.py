@@ -133,6 +133,7 @@ def summary(conn, case):
         "id": case["id"],
         "name": case["name"],
         "status": case["status"],
+        "step": case["step"],
         "version": case["version"],
         "result": "ERROR" if case["status"] == "error" else result and result["result"],
         "open_flags": sum(not f["dismissed"] for f in result["flags"]) if result else 0,
@@ -174,7 +175,9 @@ def show_case(case_id: int, conn: Db):
     ).fetchall()
     kinds = {d["kind"] for d in documents}
     job = conn.execute(
-        "SELECT status, error FROM jobs WHERE case_id = %s ORDER BY id DESC LIMIT 1", [case_id]
+        "SELECT status, error FROM jobs WHERE case_id = %s AND kind = 'run'"
+        " ORDER BY id DESC LIMIT 1",
+        [case_id],
     ).fetchone()
     result = store.latest_result(conn, case_id)
     months = {d["month"] for d in documents if d["month"]}
@@ -222,7 +225,7 @@ def upload(case_id: int, key: Key, conn: Db, file: Annotated[UploadFile, File()]
     if len(content) > MAX_BYTES:
         raise HTTPException(413, "The file is larger than 5 MB")
     name = (file.filename or "").replace("\\", "/").split("/")[-1].strip()
-    if not name or len(name) > 200:
+    if name in ("", ".", "..") or len(name) > 200:
         raise HTTPException(422, "The file needs a name of at most 200 characters")
     digest = hashlib.sha256(content).hexdigest()
 
@@ -247,7 +250,7 @@ def upload(case_id: int, key: Key, conn: Db, file: Annotated[UploadFile, File()]
             [case_id, name, digest, kind, month, Jsonb(sizes), content],
         ).fetchone()
         store.clear_reading(conn, case_id)
-        store.bump(conn, case_id, status="draft", reading=None, error=None)
+        store.bump(conn, case_id, status="draft", step=None, reading=None, error=None)
         store.audit(conn, case_id, "uploaded", name=name, sha256=digest)
         return {"id": row["id"], "name": name, "kind": kind, "added": True}
 
@@ -274,7 +277,7 @@ def page_image(case_id: int, document_id: int, number: int, conn: Db):
 
 @app.post("/cases/{case_id}/run", status_code=202)
 def run(case_id: int, body: Versioned, key: Key, conn: Db):
-    """Queue the case. The worker does the reading."""
+    """Queue the case. The worker runs the pipeline."""
 
     def action():
         case = find(conn, case_id, lock=True)
@@ -283,9 +286,11 @@ def run(case_id: int, body: Versioned, key: Key, conn: Db):
             raise HTTPException(409, f"The case is already {case['status']}")
         if not conn.execute("SELECT 1 FROM documents WHERE case_id = %s", [case_id]).fetchone():
             raise HTTPException(422, "Upload at least one document first")
-        conn.execute("INSERT INTO jobs (case_id) VALUES (%s)", [case_id])
+        store.queue_job(conn, case_id, "run")
         store.clear_reading(conn, case_id)
-        version = store.bump(conn, case_id, status="queued", reading=None, error=None)
+        version = store.bump(
+            conn, case_id, status="queued", step="queued", reading=None, error=None
+        )
         store.audit(conn, case_id, "run requested")
         return {"status": "queued", "version": version}
 
@@ -372,6 +377,7 @@ def change_value(case_id: int, value_id: int, body: ValueChange, key: Key, conn:
         assessment = store.reassess(conn, case)
         version = store.bump(conn, case_id)
         store.audit(conn, case_id, f"value {value.officer}", key=value.key, reason=body.reason)
+        store.queue_job(conn, case_id, "resume")
         return {"version": version, "result": assessment.result}
 
     request = ["value", case_id, value_id, body.model_dump()]
@@ -430,6 +436,7 @@ def decide(case_id: int, body: Decision, key: Key, conn: Db):
         )
         conn.execute("UPDATE cases SET decided_at = now() WHERE id = %s", [case_id])
         store.audit(conn, case_id, "decided", decision=body.decision, reason=body.reason)
+        store.queue_job(conn, case_id, "resume")
         return {"version": version, "status": "closed"}
 
     return once(conn, key, ["decision", case_id, body.model_dump()], action)
