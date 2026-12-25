@@ -1,4 +1,3 @@
-# web is added with its code.
 services:
   db:
     image: pgvector/pgvector:1.0.0-pg18-trixie
@@ -65,6 +64,26 @@ services:
         - python
         - -c
         - "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/worker.alive') > 30)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build: ./frontend
+    image: credit-appraisal-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # Through the web server to the api, so both are checked.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
       interval: 5s
       timeout: 5s
       retries: 12
