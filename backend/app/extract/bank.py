@@ -1,4 +1,5 @@
 """Bank statements. The model names the columns; code reads every row."""
+
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -26,8 +27,9 @@ class Columns(BaseModel):
 
 
 def column_positions(header, gateway, use_cache):
-    reply = gateway.ask("bank_columns", INSTRUCTIONS, " | ".join(header), Columns,
-                        use_cache=use_cache)
+    reply = gateway.ask(
+        "bank_columns", INSTRUCTIONS, " | ".join(header), Columns, use_cache=use_cache
+    )
     named = {k: v for k, v in reply.model_dump().items() if v}
     split = {"debit", "credit"} <= named.keys()
     single = {"amount", "direction"} <= named.keys()
@@ -68,8 +70,9 @@ def extract(document, gateway, use_cache=True):
         key = f"{prefix}.{which}"
         if which in document.balances:
             text, page, box = document.balances[which]
-            values[key] = Value(key, parse_amount(text), text, document=document.name,
-                                page=page, box=box)
+            values[key] = Value(
+                key, parse_amount(text), text, document=document.name, page=page, box=box
+            )
         if key not in values or values[key].value is None:
             values[key] = missing(key, document.name, f"{which} balance not readable")
 
@@ -77,14 +80,23 @@ def extract(document, gateway, use_cache=True):
     for number, row in enumerate(rows):
         date_value = parse_date(row.cells[at["date"]])
         debit, credit = money_in_and_out(row.cells, at)
-        read = {"date": date_value.isoformat() if date_value else None,
-                "narration": row.cells[at["narration"]] or None,
-                "debit": debit, "credit": credit,
-                "balance": parse_amount(row.cells[at["balance"]])}
+        read = {
+            "date": date_value.isoformat() if date_value else None,
+            "narration": row.cells[at["narration"]] or None,
+            "debit": debit,
+            "credit": credit,
+            "balance": parse_amount(row.cells[at["balance"]]),
+        }
         for name, value in read.items():
             column = at.get(name, at.get("amount"))
-            item = Value(f"{prefix}.{number}.{name}", value, row.cells[column],
-                         document=document.name, page=row.page, box=row.boxes[column])
+            item = Value(
+                f"{prefix}.{number}.{name}",
+                value,
+                row.cells[column],
+                document=document.name,
+                page=row.page,
+                box=row.boxes[column],
+            )
             if value is None:
                 item.escalate("not readable")
             values[item.key] = item

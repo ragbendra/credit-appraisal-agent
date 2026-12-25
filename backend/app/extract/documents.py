@@ -3,6 +3,7 @@
 The model says which text is which field. Code checks that the text really is in the
 named row and column, then converts it. Anything not found there is rejected.
 """
+
 import re
 from decimal import Decimal, InvalidOperation
 from functools import cache
@@ -73,8 +74,7 @@ def expected_keys(document, kind, latest_year):
     if kind == "gst_summary":
         months = year_months(latest_year) if latest_year else []
         return [f"{kind}.{m}.{f}" for m in months for f in field_types(kind) if f != "month"]
-    return [f"{kind}.{i}.{f}" for i in range(len(data_rows(document)))
-            for f in field_types(kind)]
+    return [f"{kind}.{i}.{f}" for i in range(len(data_rows(document))) for f in field_types(kind)]
 
 
 def locate(document, found, used):
@@ -83,8 +83,11 @@ def locate(document, found, used):
         if row.page != found.page or row.cells[0] != clean(found.label):
             continue
         for index, heading in enumerate(header.cells):
-            if (heading == clean(found.column) and row.cells[index] == clean(found.text)
-                    and (id(row), index) not in used):
+            if (
+                heading == clean(found.column)
+                and row.cells[index] == clean(found.text)
+                and (id(row), index) not in used
+            ):
                 used.add((id(row), index))
                 return row, heading, index
     return None
@@ -127,8 +130,13 @@ def build_prompt(document, kind):
 
 
 def extract(document, kind, latest_year, gateway, use_cache=True):
-    reply = gateway.ask(f"extract:{kind}", INSTRUCTIONS, build_prompt(document, kind),
-                        Extraction, use_cache=use_cache)
+    reply = gateway.ask(
+        f"extract:{kind}",
+        INSTRUCTIONS,
+        build_prompt(document, kind),
+        Extraction,
+        use_cache=use_cache,
+    )
     values, used = {}, set()
     for found in reply.values:
         place = locate(document, found, used)
@@ -138,8 +146,14 @@ def extract(document, kind, latest_year, gateway, use_cache=True):
         key = key_for(document, kind, found, row, heading)
         if not key:
             continue
-        value = Value(key, convert(found.text, field_types(kind)[found.field]), found.text,
-                      document=document.name, page=row.page, box=row.boxes[column])
+        value = Value(
+            key,
+            convert(found.text, field_types(kind)[found.field]),
+            found.text,
+            document=document.name,
+            page=row.page,
+            box=row.boxes[column],
+        )
         if value.value is None:
             value.escalate("the printed text could not be read")
         if key in values and values[key].value != value.value:

@@ -1,4 +1,5 @@
 """A stand-in for the model. No test calls a real one."""
+
 import json
 
 from app.llm import Gateway

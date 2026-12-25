@@ -1,12 +1,19 @@
 """From uploaded files to checked values, with one retry of the model's part."""
+
 from dataclasses import dataclass, field
 
 from app import checks
 from app.extract import bank, documents
 from app.extract.pdf import read_pdf
 
-REQUIRED = ("application", "profit_and_loss", "balance_sheet", "gst_summary", "loan_list",
-            "bank_statement")
+REQUIRED = (
+    "application",
+    "profit_and_loss",
+    "balance_sheet",
+    "gst_summary",
+    "loan_list",
+    "bank_statement",
+)
 
 
 @dataclass
@@ -14,8 +21,8 @@ class Reading:
     values: dict = field(default_factory=dict)
     checks: list = field(default_factory=list)
     missing_documents: list = field(default_factory=list)
-    unused_files: list = field(default_factory=list)   # not identified or not readable
-    pages: dict = field(default_factory=dict)          # file name -> page sizes
+    unused_files: list = field(default_factory=list)  # not identified or not readable
+    pages: dict = field(default_factory=dict)  # file name -> page sizes
 
 
 def read_case(paths, gateway):
@@ -25,7 +32,7 @@ def read_case(paths, gateway):
     for path in paths:
         try:
             document = read_pdf(path)
-        except Exception:   # a damaged file is reported, never skipped in silence
+        except Exception:  # a damaged file is reported, never skipped in silence
             result.unused_files.append(str(path))
             continue
         if document.kind is None:
@@ -42,8 +49,15 @@ def read_case(paths, gateway):
     result.missing_documents = [k for k in REQUIRED if not by_kind.get(k)]
 
     def years(kind):
-        return sorted({documents.year_of(h) for d in by_kind.get(kind, [])
-                       for t in d.tables for h in t[0].cells} - {None})
+        return sorted(
+            {
+                documents.year_of(h)
+                for d in by_kind.get(kind, [])
+                for t in d.tables
+                for h in t[0].cells
+            }
+            - {None}
+        )
 
     profit_years, sheet_years = years("profit_and_loss"), years("balance_sheet")
     latest = max(profit_years + sheet_years, default=None)
@@ -54,8 +68,7 @@ def read_case(paths, gateway):
             for document in by_kind.get(kind, []):
                 use_cache = document.name not in retry
                 if kind != "bank_statement":
-                    values.update(documents.extract(document, kind, latest, gateway,
-                                                    use_cache))
+                    values.update(documents.extract(document, kind, latest, gateway, use_cache))
                     continue
                 month, found = bank.extract(document, gateway, use_cache)
                 if month is None:

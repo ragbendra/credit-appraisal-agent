@@ -2,12 +2,13 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 VERIFIED, ESCALATED = "verified", "escalated"
-CONFIRMED = "confirmed"   # the officer says the document really says this
+CONFIRMED = "confirmed"  # the officer says the document really says this
 
 
 @dataclass
 class Value:
     """One value and its source. A value that could not be read is None, never zero."""
+
     key: str
     value: object = None
     text: str | None = None
@@ -35,6 +36,6 @@ def parse_date(text, formats=("%d/%m/%Y", "%d-%b-%Y", "%d-%m-%Y")):
 
 
 def year_months(year):
-    """"2025-26" -> "2025-04" to "2026-03"."""
+    """ "2025-26" -> "2025-04" to "2026-03"."""
     start = int(year[:4])
     return [date(start + (m < 4), m, 1).strftime("%Y-%m") for m in (*range(4, 13), 1, 2, 3)]

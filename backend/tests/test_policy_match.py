@@ -1,4 +1,5 @@
 """The policy text (for citing) and rules.yaml (for running) must say the same thing."""
+
 import re
 from decimal import Decimal
 from pathlib import Path

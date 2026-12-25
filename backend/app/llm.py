@@ -2,6 +2,7 @@
 
 It handles caching, rate limits, retries, format validation and logging.
 """
+
 import hashlib
 import json
 import os
@@ -24,17 +25,24 @@ class Transient(Exception):
 class GeminiProvider:
     def __init__(self, api_key):
         from google import genai
+
         self.client = genai.Client(api_key=api_key)
 
     def generate(self, model, instructions, content, schema):
-        import httpx2   # the HTTP library google-genai itself uses
+        import httpx2  # the HTTP library google-genai itself uses
         from google.genai import errors
+
         try:
             response = self.client.models.generate_content(
-                model=model, contents=content,
-                config={"system_instruction": instructions, "temperature": 0,
-                        "response_mime_type": "application/json",
-                        "response_json_schema": schema})
+                model=model,
+                contents=content,
+                config={
+                    "system_instruction": instructions,
+                    "temperature": 0,
+                    "response_mime_type": "application/json",
+                    "response_json_schema": schema,
+                },
+            )
         except errors.APIError as error:
             if error.code in TRANSIENT:
                 raise Transient(str(error)) from error
@@ -46,14 +54,23 @@ class GeminiProvider:
 
 
 class Gateway:
-    def __init__(self, provider, model, *, requests_per_minute=None, attempts=3,
-                 cache_dir=None, sleep=time.sleep, clock=time.monotonic):
+    def __init__(
+        self,
+        provider,
+        model,
+        *,
+        requests_per_minute=None,
+        attempts=3,
+        cache_dir=None,
+        sleep=time.sleep,
+        clock=time.monotonic,
+    ):
         self.provider, self.model = provider, model
         self.interval = 60 / requests_per_minute if requests_per_minute else 0
         self.attempts = attempts
         self.cache_dir = Path(cache_dir) if cache_dir else None
         self.sleep, self.clock = sleep, clock
-        self.calls = []          # one record per call, saved to the database later
+        self.calls = []  # one record per call, saved to the database later
         self._cache = {}
         self._last_call = None
 
@@ -62,15 +79,17 @@ class Gateway:
         key, model = os.environ.get("GEMINI_API_KEY"), os.environ.get("LLM_MODEL")
         if not key or not model:
             raise ModelError("Set GEMINI_API_KEY and LLM_MODEL")
-        options.setdefault("requests_per_minute",
-                           int(os.environ.get("LLM_REQUESTS_PER_MINUTE", "10")))
+        options.setdefault(
+            "requests_per_minute", int(os.environ.get("LLM_REQUESTS_PER_MINUTE", "10"))
+        )
         return cls(GeminiProvider(key), model, **options)
 
     def ask(self, task, instructions, content, answer: type[BaseModel], use_cache=True):
         """Return the model's reply as an `answer` object, or raise ModelError."""
         schema = answer.model_json_schema()
-        key = hashlib.sha256(json.dumps(
-            [self.model, instructions, content, schema]).encode()).hexdigest()
+        key = hashlib.sha256(
+            json.dumps([self.model, instructions, content, schema]).encode()
+        ).hexdigest()
         if use_cache and (text := self._cached(key)) is not None:
             self._log(task, cached=True, ok=True)
             return answer.model_validate_json(text)
@@ -78,17 +97,17 @@ class Gateway:
         problem = None
         for attempt in range(self.attempts):
             if attempt:
-                self.sleep(2 ** attempt)
+                self.sleep(2**attempt)
             self._wait_for_turn()
             started = self.clock()
             try:
-                text, tokens = self.provider.generate(
-                    self.model, instructions, content, schema)
+                text, tokens = self.provider.generate(self.model, instructions, content, schema)
                 parsed = answer.model_validate_json(text or "")
             except (Transient, ValidationError) as error:
                 problem = error
-                self._log(task, ok=False, seconds=self.clock() - started,
-                          error=type(error).__name__)
+                self._log(
+                    task, ok=False, seconds=self.clock() - started, error=type(error).__name__
+                )
                 continue
             except Exception as error:
                 self._log(task, ok=False, error=type(error).__name__)

@@ -1,4 +1,5 @@
 """Apply the lending policy. Rules are run by ID from rules.yaml."""
+
 import operator
 from decimal import Decimal
 from functools import cache
@@ -41,5 +42,7 @@ def apply_rule(rule, figure):
 
 def apply_policy(figures):
     """figures maps a metric name to a Figure. A metric not given is missing."""
-    return {rule["id"]: apply_rule(rule, figures.get(rule["metric"], Figure(reason=MISSING)))
-            for rule in load_rules()["rules"]}
+    return {
+        rule["id"]: apply_rule(rule, figures.get(rule["metric"], Figure(reason=MISSING)))
+        for rule in load_rules()["rules"]
+    }

@@ -1,8 +1,8 @@
 import pytest
+from fake_model import FakeProvider, fake_gateway
 from pydantic import BaseModel
 
 from app.llm import Gateway, ModelError, Transient
-from fake_model import FakeProvider, fake_gateway
 
 
 class Answer(BaseModel):
@@ -53,8 +53,13 @@ def test_a_permanent_failure_is_not_retried():
 
 def test_waits_between_calls():
     waits = []
-    gateway = Gateway(FakeProvider(replies({"word": "a"}, {"word": "b"})), "m",
-                      requests_per_minute=10, sleep=waits.append, clock=lambda: 100.0)
+    gateway = Gateway(
+        FakeProvider(replies({"word": "a"}, {"word": "b"})),
+        "m",
+        requests_per_minute=10,
+        sleep=waits.append,
+        clock=lambda: 100.0,
+    )
     ask(gateway)
     ask(gateway, use_cache=False)
     assert waits == [6.0]
@@ -66,17 +71,20 @@ def test_missing_settings_is_an_error(monkeypatch):
         Gateway.from_env()
 
 
-@pytest.mark.parametrize("failure, expected", [
-    ("busy", Transient), ("network", Transient), ("bad key", Exception)])
+@pytest.mark.parametrize(
+    "failure, expected", [("busy", Transient), ("network", Transient), ("bad key", Exception)]
+)
 def test_gemini_errors_are_sorted_into_retry_or_fail(failure, expected):
     import httpx2
     from google.genai import errors
 
     from app.llm import GeminiProvider
 
-    error = {"busy": errors.APIError(429, {"error": {"message": "slow down"}}),
-             "network": httpx2.ConnectError("offline"),
-             "bad key": errors.APIError(401, {"error": {"message": "no"}})}[failure]
+    error = {
+        "busy": errors.APIError(429, {"error": {"message": "slow down"}}),
+        "network": httpx2.ConnectError("offline"),
+        "bad key": errors.APIError(401, {"error": {"message": "no"}}),
+    }[failure]
 
     class Models:
         def generate_content(self, **request):

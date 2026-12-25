@@ -2,6 +2,7 @@
 
 Positions are (x0, top, x1, bottom) in PDF points from the top left of the page.
 """
+
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,10 +35,10 @@ class Row:
 @dataclass
 class Pdf:
     name: str
-    pages: list = field(default_factory=list)      # text of each page
-    sizes: list = field(default_factory=list)      # (width, height) of each page
-    tables: list = field(default_factory=list)     # each a list of Row, header first
-    balances: dict = field(default_factory=dict)   # "opening" -> (text, page, box)
+    pages: list = field(default_factory=list)  # text of each page
+    sizes: list = field(default_factory=list)  # (width, height) of each page
+    tables: list = field(default_factory=list)  # each a list of Row, header first
+    balances: dict = field(default_factory=dict)  # "opening" -> (text, page, box)
 
     @property
     def kind(self):
@@ -53,8 +54,10 @@ def read_pdf(path):
             document.pages.append(page.extract_text() or "")
             document.sizes.append((float(page.width), float(page.height)))
             for table in page.find_tables():
-                rows = [Row(number, [clean(c) for c in cells], list(row.cells))
-                        for cells, row in zip(table.extract(), table.rows)]
+                rows = [
+                    Row(number, [clean(c) for c in cells], list(row.cells))
+                    for cells, row in zip(table.extract(), table.rows)
+                ]
                 document.tables.append(rows)
             for which in ("opening", "closing"):
                 pattern = rf"{which.title()} balance: ([\d,.()-]+(?: (?:Cr|Dr))?)"
