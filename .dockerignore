@@ -1,0 +1,7 @@
+# Only what the image needs is sent to Docker. Nothing else, so no .env and no tests.
+*
+!backend/pyproject.toml
+!backend/app
+!policy
+**/__pycache__
+**/*.pyc

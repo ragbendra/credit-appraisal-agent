@@ -1,4 +1,4 @@
-# Only the database exists so far. api, worker and web are added with their code.
+# worker and web are added with their code.
 services:
   db:
     image: pgvector/pgvector:1.0.0-pg18-trixie
@@ -15,6 +15,30 @@ services:
     healthcheck:
       # Over TCP, so the temporary server used during first start does not count.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build: .
+    image: credit-appraisal-backend
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
       interval: 5s
       timeout: 5s
       retries: 12
