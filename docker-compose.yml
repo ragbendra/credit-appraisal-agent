@@ -1,4 +1,4 @@
-# worker and web are added with their code.
+# web is added with its code.
 services:
   db:
     image: pgvector/pgvector:1.0.0-pg18-trixie
@@ -23,7 +23,7 @@ services:
     build: .
     image: credit-appraisal-backend
     restart: unless-stopped
-    environment:
+    environment: &database
       PGHOST: db
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
@@ -39,6 +39,32 @@ services:
         - python
         - -c
         - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    image: credit-appraisal-backend
+    pull_policy: never
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    environment:
+      <<: *database
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_REQUESTS_PER_MINUTE: ${LLM_REQUESTS_PER_MINUTE:-10}
+    depends_on:
+      db:
+        condition: service_healthy
+      # The api builds the image the worker uses.
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/worker.alive') > 30)"
       interval: 5s
       timeout: 5s
       retries: 12

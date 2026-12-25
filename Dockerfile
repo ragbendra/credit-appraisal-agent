@@ -1,4 +1,4 @@
-# One image for the api and, from stage 10, the worker.
+# One image for the api and the worker.
 FROM python:3.12.16-slim-trixie AS build
 WORKDIR /build
 COPY backend/pyproject.toml .
