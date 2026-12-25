@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      db:
+        image: pgvector/pgvector:1.0.0-pg18-trixie
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - run: pip install -e "./backend[dev]"
+      - name: Lint
+        run: ruff check backend eval
+      - name: Format check
+        run: ruff format --check backend eval
+      - name: Type check
+        run: mypy
+      # No API key is set, and every test uses a fake model.
+      - name: Backend tests (includes policy text against rules.yaml)
+        run: python -m pytest backend/tests
+      - name: Generator and measuring tests (building cases only)
+        run: python -m pytest eval/tests
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Use the example settings
+        run: cp .env.example .env
+      - name: Start the services and wait until healthy
+        run: docker compose up -d --wait --wait-timeout 120
+      - name: Check that pgvector can be enabled
+        run: >-
+          docker compose exec -T db sh -c
+          'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+          -c "CREATE EXTENSION IF NOT EXISTS vector"'
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
