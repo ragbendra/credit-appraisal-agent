@@ -1,31 +1,23 @@
-"""Building cases through the API. A helper stands in for the worker (stage 10)."""
+"""Building cases through the API and the worker, with a fake model."""
 
 from concurrent.futures import ThreadPoolExecutor
 
 from api_helpers import post, upload
 
-from app.db import connect, store
 from app.llm import Gateway
-from app.reading import read_case
-from app.transactions import from_values, sort_transactions
+from app.worker import run_next, session
 from eval.generator.pdfs import render
 from eval.generator.scenarios import BUILDING_CASES
 from eval.generator.truth import build
 from eval.tests.test_run import Perfect
 
 
-def work(case_id, folder):
-    folder.mkdir()
+def work():
+    """Run the worker until no job is left."""
     gateway = Gateway(Perfect(), "fake")
-    with connect() as conn:
-        for row in conn.execute("SELECT * FROM documents WHERE case_id = %s", [case_id]):
-            (folder / row["name"]).write_bytes(row["content"])
-        reading = read_case(sorted(folder.iterdir()), gateway)
-        rows = from_values(reading.values)[0]
-        sort_transactions(rows, gateway)
-        with conn.transaction():
-            store.save_reading(conn, case_id, reading, rows)
-            store.save_model_calls(conn, case_id, gateway.calls)
+    with session(lambda: gateway) as (conn, graph):
+        while run_next(conn, graph):
+            pass
 
 
 def assessed_case(client, tmp_path, name):
@@ -36,7 +28,7 @@ def assessed_case(client, tmp_path, name):
         assert upload(client, case["id"], path.name, path.read_bytes()).status_code == 201
     version = client.get(f"/cases/{case['id']}").json()["version"]
     assert post(client, f"/cases/{case['id']}/run", json={"version": version}).status_code == 202
-    work(case["id"], tmp_path / "work")
+    work()
     return f"/cases/{case['id']}"
 
 
