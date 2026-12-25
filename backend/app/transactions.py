@@ -109,12 +109,12 @@ def from_values(values):
 
 def keep_categories(transactions, earlier):
     """Sort again after a correction without the model. earlier maps a key to
-    (narration, money in?, category) from the last sorting.
+    (narration, money in?, category, sorted_by) from the last sorting.
     """
     for item in transactions:
         before = earlier.get(item.key)
         if before and before[:2] == (item.narration, item.credit > 0):
-            item.category = before[2]
+            item.category, item.sorted_by = before[2], before[3]
         else:
             item.category = fixed_category(item) or UNKNOWN
     return transactions

@@ -52,7 +52,8 @@ def latest_result(conn, case_id):
     """The current calculation, or None if the case has not been read since its last change."""
     row = conn.execute(
         "SELECT r.data FROM results r JOIN cases c ON c.id = r.case_id"
-        " WHERE r.case_id = %s AND c.reading IS NOT NULL ORDER BY r.id DESC LIMIT 1",
+        " WHERE r.case_id = %s AND c.status IN ('review', 'closed') AND c.reading IS NOT NULL"
+        " ORDER BY r.id DESC LIMIT 1",
         [case_id],
     ).fetchone()
     return row["data"] if row else None
@@ -164,8 +165,8 @@ def load_transactions(conn, case_id):
     }
 
 
-def save_reading(conn, case_id, reading, rows):
-    """Store a fresh reading with its sorted transactions, and assess it."""
+def store_reading(conn, case_id, reading):
+    """Replace what was read before. Sorting and assessing come after."""
     clear_reading(conn, case_id)
     context = {
         **reading.context,
@@ -173,19 +174,35 @@ def save_reading(conn, case_id, reading, rows):
         "unused_files": [str(f).replace("\\", "/").split("/")[-1] for f in reading.unused_files],
     }
     save_values(conn, case_id, reading.values)
-    save_transactions(conn, case_id, rows)
-    assessment = assess(reading, rows)
-    save_assessment(conn, case_id, assessment, reading.checks, {})
-    bump(conn, case_id, status="review", reading=Jsonb(context), error=None)
-    audit(conn, case_id, "read", result=assessment.result)
-    return assessment
+    conn.execute("UPDATE cases SET reading = %s WHERE id = %s", [Jsonb(context), case_id])
+
+
+def set_step(conn, case_id, step):
+    """Progress only, so the case version does not move."""
+    conn.execute("UPDATE cases SET step = %s WHERE id = %s", [step, case_id])
 
 
 def save_error(conn, case_id, message):
     """A failed run ends in ERROR and never leaves an earlier result showing."""
     clear_reading(conn, case_id)
-    bump(conn, case_id, status="error", reading=None, error=message)
+    bump(conn, case_id, status="error", step=None, reading=None, error=message)
     audit(conn, case_id, "error", message=message)
+
+
+def queue_job(conn, case_id, kind):
+    """A resume already waiting will see the newest data, so one is enough."""
+    conn.execute(
+        "INSERT INTO jobs (case_id, kind) SELECT %(case)s, %(kind)s::text WHERE %(kind)s = 'run'"
+        " OR NOT EXISTS (SELECT 1 FROM jobs WHERE case_id = %(case)s AND kind = 'resume'"
+        " AND status = 'queued')",
+        {"case": case_id, "kind": kind},
+    )
+
+
+def drain_model_calls(conn, case_id, gateway):
+    """Save the calls made so far and forget them."""
+    save_model_calls(conn, case_id, gateway.calls)
+    gateway.calls.clear()
 
 
 def save_model_calls(conn, case_id, calls):
@@ -222,7 +239,7 @@ def reassess(conn, case):
         context=context,
     )
     earlier = {
-        key: (t.narration, t.credit > 0, t.category)
+        key: (t.narration, t.credit > 0, t.category, t.sorted_by)
         for key, t in load_transactions(conn, case_id).items()
     }
     rows = keep_categories(from_values(values)[0], earlier)
