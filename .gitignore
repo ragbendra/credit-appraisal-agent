@@ -12,3 +12,5 @@ stage-*.zip
 eval/out/
 .mypy_cache/
 .ruff_cache/
+next-env.d.ts
+*.tsbuildinfo
