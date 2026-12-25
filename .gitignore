@@ -10,3 +10,5 @@ dist/
 build/
 stage-*.zip
 eval/out/
+.mypy_cache/
+.ruff_cache/
