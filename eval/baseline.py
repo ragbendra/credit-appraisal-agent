@@ -1,6 +1,7 @@
 """The baseline: one large prompt reads everything and writes the memo (PRD section 16).
 
-    python -m eval.baseline
+    python -m eval.baseline             the 10 building cases
+    python -m eval.baseline --final     the 30 final cases, only once the build is frozen
 
 It is given the same documents and policy as the product. Needs GEMINI_API_KEY and
 LLM_MODEL.
@@ -16,10 +17,9 @@ from pydantic import BaseModel
 
 from app.llm import Gateway, ModelError
 from eval.generator.pdfs import render
-from eval.generator.scenarios import BUILDING_CASES
 from eval.generator.truth import build
 from eval.measure.score import numbers_in, score
-from eval.run import OUT
+from eval.run import OUT, arguments
 
 POLICY = Path(__file__).resolve().parents[1] / "policy"
 INSTRUCTIONS = """You assess a working capital loan file for a loan officer.
@@ -115,13 +115,14 @@ def summary(report):
     return "\n".join(lines)
 
 
-def main():
+def main(argv=None):
+    scenarios, folder = arguments(argv)
     try:
         gateway = Gateway.from_env(cache_dir=OUT / "cache")
     except ModelError as error:
         sys.exit(str(error))
     say = lambda text: print(text, flush=True)  # noqa: E731
-    print(summary(run(BUILDING_CASES, OUT / "baseline", gateway, say=say)))
+    print(summary(run(scenarios, folder / "baseline", gateway, say=say)))
 
 
 if __name__ == "__main__":

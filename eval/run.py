@@ -1,11 +1,13 @@
-"""Run the 10 building cases through the product and measure the answers.
+"""Run the cases through the product and measure the answers.
 
-    python -m eval.run
+    python -m eval.run             the 10 building cases
+    python -m eval.run --final     the 30 final cases, only once the build is frozen
 
 Needs GEMINI_API_KEY and LLM_MODEL. Model replies are kept in eval/out/cache,
 so a run that stops part way (for example on a daily limit) can be repeated.
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -19,6 +21,7 @@ from app.reading import read_case
 from app.result import ERROR, assess
 from app.transactions import from_values, sort_transactions
 from eval import calc_check
+from eval.generator.final_cases import FINAL_CASES
 from eval.generator.pdfs import render
 from eval.generator.scenarios import BUILDING_CASES
 from eval.generator.truth import build
@@ -155,16 +158,31 @@ def summary(report, shown=40):
         detail = f" expected {f['expected']!r}, got {f['got']!r}" if "expected" in f else ""
         lines.append(f"  {f['case']} {f['kind']} {f['item']}{detail}")
     if len(failures) > shown:
-        lines.append(f"  ... {len(failures) - shown} more in eval/out/report.json")
+        lines.append(f"  ... {len(failures) - shown} more in report.json")
     return "\n".join(lines)
 
 
-def main():
+def arguments(argv=None):
+    """Which cases to use and where their run is saved. An unknown option stops the run."""
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument(
+        "--final",
+        action="store_true",
+        help="use the 30 final cases; only once the build is frozen",
+    )
+    if parser.parse_args(argv).final:
+        return FINAL_CASES, OUT / "final"
+    return BUILDING_CASES, OUT
+
+
+def main(argv=None):
+    scenarios, folder = arguments(argv)
     try:
         gateway = Gateway.from_env(cache_dir=OUT / "cache")
     except ModelError as error:
         sys.exit(str(error))
-    print(summary(run(BUILDING_CASES, OUT, gateway, say=lambda text: print(text, flush=True))))
+    report = run(scenarios, folder, gateway, say=lambda text: print(text, flush=True))
+    print(summary(report))
 
 
 if __name__ == "__main__":

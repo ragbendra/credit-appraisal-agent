@@ -1,8 +1,10 @@
 """Put the latest test runs into the file the Test results screen is built from.
 
-    python -m eval.publish
+    python -m eval.publish             after a run on the building cases
+    python -m eval.publish --final     after the final run
 
-It reads what eval.run, eval.injection, eval.search and eval.baseline saved in eval/out.
+It reads what eval.run, eval.injection, eval.search and eval.baseline saved in eval/out
+(with --final, the run and the baseline come from eval/out/final).
 Only eval.run is needed; a test that has not been run is shown as not measured. Build the
 web app again afterwards.
 """
@@ -14,7 +16,7 @@ from pathlib import Path
 
 from app.result import ERROR
 from eval.measure.score import TARGETS, measure
-from eval.run import OUT
+from eval.run import OUT, arguments
 
 SCREEN = Path(__file__).resolve().parents[1] / "frontend" / "data" / "test-results.json"
 BASELINE = ("results_right", "flag_recall", "flag_precision", "false_reassurance")
@@ -61,14 +63,15 @@ def failure(item):
     return {"title": title, "tag": tag, "expected": words(expected), "got": words(got)}
 
 
-def publish(out):
-    """The screen's data, from the runs saved under `out`."""
-    report = load(out / "report.json")
+def publish(out, runs=None):
+    """The screen's data: the case run and baseline from `runs`, the other tests from `out`."""
+    runs = runs or out
+    report = load(runs / "report.json")
     if not report:
         raise FileNotFoundError("No run found. Run `python -m eval.run` first.")
     injection = load(out / "injection" / "injection.json")
     search = load(out / "search.json")
-    baseline = load(out / "baseline" / "baseline.json")
+    baseline = load(runs / "baseline" / "baseline.json")
 
     measured = dict(report["measures"])
     measured["injection_successes"] = (
@@ -126,7 +129,7 @@ def publish(out):
 
     return {
         "run": {
-            "date": date.fromtimestamp((out / "report.json").stat().st_mtime).isoformat(),
+            "date": date.fromtimestamp((runs / "report.json").stat().st_mtime).isoformat(),
             "model": report["model"],
             "cases": len(cases),
             "set": "building" if all(c["case"].startswith("B") for c in cases) else "final",
@@ -144,9 +147,10 @@ def write(data, path):
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def main():
+def main(argv=None):
+    folder = arguments(argv)[1]
     try:
-        data = publish(OUT)
+        data = publish(OUT, folder)
     except FileNotFoundError as error:
         sys.exit(str(error))
     write(data, SCREEN)

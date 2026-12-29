@@ -6,6 +6,7 @@ import pytest
 
 from app.llm import Gateway, Transient
 from eval import run as runner
+from eval.generator.final_cases import FINAL_CASES
 from eval.generator.scenarios import BUILDING_CASES
 from eval.generator.truth import build
 from eval.tests.test_extraction import PerfectModel
@@ -78,4 +79,12 @@ def test_values_are_still_measured_when_sorting_fails(tmp_path):
 def test_it_stops_with_a_message_without_a_key(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(SystemExit, match="GEMINI_API_KEY"):
-        runner.main()
+        runner.main([])
+
+
+def test_the_final_cases_are_used_only_when_asked_for():
+    assert runner.arguments([]) == (BUILDING_CASES, runner.OUT)
+    assert runner.arguments(["--final"]) == (FINAL_CASES, runner.OUT / "final")
+    for mistyped in ("--fnal", "--fin"):
+        with pytest.raises(SystemExit):
+            runner.arguments([mistyped])

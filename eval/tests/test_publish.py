@@ -31,6 +31,14 @@ def test_a_run_alone_leaves_the_other_tests_unmeasured(tmp_path):
     )
 
 
+def test_a_final_run_is_published_from_its_own_folder(tmp_path):
+    # Building cases stand in under other ids: no final case is run by a test.
+    stand_in = [s | {"case_id": "T01"} for s in BUILDING_CASES[:1]]
+    runner.run(stand_in, tmp_path / "final", gateway(Perfect()), say=lambda t: None)
+    data = publish.publish(tmp_path, tmp_path / "final")
+    assert data["run"]["set"] == "final" and data["run"]["cases"] == 1
+
+
 def test_every_kind_of_failure_and_incomplete_run_is_shown(tmp_path):
     scenarios = [s for s in BUILDING_CASES if s["case_id"] == "B04"]
     runner.run(scenarios, tmp_path, gateway(Perfect()), say=lambda t: None)
