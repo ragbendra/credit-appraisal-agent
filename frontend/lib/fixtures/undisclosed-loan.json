@@ -1,0 +1,495 @@
+{
+ "case": {
+  "id": 1,
+  "name": "B04",
+  "status": "review",
+  "version": 21,
+  "amount_requested": "4000000",
+  "result": "REFER"
+ },
+ "findings": {
+  "bank": {
+   "returns": "0",
+   "all_credits": "36732360.00",
+   "cash_deposits": "4407883.00",
+   "own_transfers": "0",
+   "loans_received": "0",
+   "returned_count": 0,
+   "unknown_credits": "0",
+   "adjusted_credits": "36732360.00"
+  },
+  "flags": [
+   {
+    "id": "F3",
+    "key": "F3:KINARA CAPITAL:0",
+    "rule": "3 or more lender or NACH debits, 25 to 35 days apart, amounts within 5%, not in the loan list.",
+    "title": "Undisclosed loan",
+    "detail": "KINARA CAPITAL: 12 debits of 42500.00",
+    "evidence": [
+     "bank_statement.2025-04.3",
+     "bank_statement.2025-05.2",
+     "bank_statement.2025-06.6",
+     "bank_statement.2025-07.4",
+     "bank_statement.2025-08.1",
+     "bank_statement.2025-09.3",
+     "bank_statement.2025-10.5",
+     "bank_statement.2025-11.2",
+     "bank_statement.2025-12.1",
+     "bank_statement.2026-01.2",
+     "bank_statement.2026-02.2",
+     "bank_statement.2026-03.4"
+    ],
+    "question": "What is this regular debit, and is it a loan that was not listed?",
+    "dismissed": false,
+    "dismissal_reason": null
+   }
+  ],
+  "rules": {
+   "P1": "PASS",
+   "P2": "PASS",
+   "P3": "PASS",
+   "P4": "PASS",
+   "P5": "PASS",
+   "P6": "PASS",
+   "P7": "PASS",
+   "P8": "REFER"
+  },
+  "sales": {
+   "gst_gap": {
+    "value": "0.01",
+    "reason": null
+   },
+   "revenue": "36000000",
+   "bank_gap": {
+    "value": "0.02000002614588265978649325579",
+    "reason": null
+   },
+   "verified": true,
+   "adjusted_credits": "36732360.00",
+   "expected_receipts": "37482001",
+   "gst_taxable_sales": "35640000",
+   "largest_sales_gap": {
+    "value": "0.02000002614588265978649325579",
+    "reason": null
+   }
+  },
+  "checks": [
+   {
+    "id": "bank_rows",
+    "ok": true,
+    "keys": [],
+    "message": "every bank row adds up"
+   },
+   {
+    "id": "bank_months",
+    "ok": true,
+    "keys": [],
+    "message": "months are complete"
+   },
+   {
+    "id": "balance_sheet:2024-25",
+    "ok": true,
+    "keys": [],
+    "message": "balance sheet 2024-25 balances"
+   },
+   {
+    "id": "profit_and_loss:2024-25",
+    "ok": true,
+    "keys": [],
+    "message": "profit and loss 2024-25 adds up"
+   },
+   {
+    "id": "balance_sheet:2025-26",
+    "ok": true,
+    "keys": [],
+    "message": "balance sheet 2025-26 balances"
+   },
+   {
+    "id": "profit_and_loss:2025-26",
+    "ok": true,
+    "keys": [],
+    "message": "profit and loss 2025-26 adds up"
+   },
+   {
+    "id": "same_business_name",
+    "ok": true,
+    "keys": [],
+    "message": "business_name matches"
+   },
+   {
+    "id": "same_pan",
+    "ok": true,
+    "keys": [],
+    "message": "pan matches"
+   },
+   {
+    "id": "periods",
+    "ok": true,
+    "keys": [],
+    "message": "profit and loss ['2024-25', '2025-26'], balance sheet ['2024-25', '2025-26']"
+   }
+  ],
+  "ratios": {
+   "net_margin": {
+    "value": "0.05422222222222222222222222222",
+    "reason": null
+   },
+   "tol_to_tnw": {
+    "value": "0.84375",
+    "reason": null
+   },
+   "quick_ratio": {
+    "value": "0.8973016666666666666666666667",
+    "reason": null
+   },
+   "current_ratio": {
+    "value": "1.730635",
+    "reason": null
+   },
+   "revenue_growth": {
+    "value": "0.125",
+    "reason": null
+   },
+   "interest_coverage": {
+    "value": "12.09090909090909090909090909",
+    "reason": null
+   }
+  },
+  "result": "REFER",
+  "metrics": {
+   "net_margin": {
+    "value": "0.05422222222222222222222222222",
+    "reason": null
+   },
+   "tol_to_tnw": {
+    "value": "0.84375",
+    "reason": null
+   },
+   "quick_ratio": {
+    "value": "0.8973016666666666666666666667",
+    "reason": null
+   },
+   "current_ratio": {
+    "value": "1.730635",
+    "reason": null
+   },
+   "revenue_growth": {
+    "value": "0.125",
+    "reason": null
+   },
+   "interest_coverage": {
+    "value": "12.09090909090909090909090909",
+    "reason": null
+   },
+   "largest_sales_gap": {
+    "value": "0.02000002614588265978649325579",
+    "reason": null
+   },
+   "returned_payments": {
+    "value": "0",
+    "reason": null
+   },
+   "undisclosed_loans": {
+    "value": "1",
+    "reason": null
+   },
+   "years_in_business": {
+    "value": "8",
+    "reason": null
+   },
+   "cash_deposit_share": {
+    "value": "0.1199999945552096298740402196",
+    "reason": null
+   }
+  },
+  "reasons": [
+   "rule P8: REFER",
+   "flag F3: Undisclosed loan"
+  ],
+  "policy": [
+   {
+    "id": "P1",
+    "title": "Years in business",
+    "metric": "years_in_business",
+    "unit": "years",
+    "pass": {
+     "op": ">=",
+     "value": "3"
+    },
+    "outside": {
+     "op": "<",
+     "value": "2"
+    }
+   },
+   {
+    "id": "P2",
+    "title": "Current ratio",
+    "metric": "current_ratio",
+    "unit": "number",
+    "pass": {
+     "op": ">=",
+     "value": "1.25"
+    },
+    "outside": {
+     "op": "<",
+     "value": "1.00"
+    }
+   },
+   {
+    "id": "P3",
+    "title": "Outside liabilities to tangible net worth",
+    "metric": "tol_to_tnw",
+    "unit": "number",
+    "pass": {
+     "op": "<=",
+     "value": "3.0"
+    },
+    "outside": {
+     "op": ">",
+     "value": "4.5"
+    },
+    "also_outside": "tnw_not_positive"
+   },
+   {
+    "id": "P4",
+    "title": "Interest coverage",
+    "metric": "interest_coverage",
+    "unit": "number",
+    "pass": {
+     "op": ">=",
+     "value": "2.0"
+    },
+    "outside": {
+     "op": "<",
+     "value": "1.25"
+    },
+    "also_pass": "no_interest_cost"
+   },
+   {
+    "id": "P5",
+    "title": "Returned payments",
+    "metric": "returned_payments",
+    "unit": "number",
+    "pass": {
+     "op": "<=",
+     "value": "2"
+    },
+    "outside": {
+     "op": ">",
+     "value": "6"
+    }
+   },
+   {
+    "id": "P6",
+    "title": "Sales gaps",
+    "metric": "largest_sales_gap",
+    "unit": "percent",
+    "pass": {
+     "op": "<=",
+     "value": "0.15"
+    },
+    "outside": {
+     "op": ">",
+     "value": "0.35"
+    }
+   },
+   {
+    "id": "P7",
+    "title": "Cash deposits",
+    "metric": "cash_deposit_share",
+    "unit": "percent",
+    "pass": {
+     "op": "<=",
+     "value": "0.30"
+    },
+    "outside": null
+   },
+   {
+    "id": "P8",
+    "title": "Declared loans",
+    "metric": "undisclosed_loans",
+    "unit": "number",
+    "pass": {
+     "op": "<=",
+     "value": "0"
+    },
+    "outside": null
+   }
+  ],
+  "loan": null,
+  "totals": {}
+ },
+ "transactions": [
+  {
+   "key": "bank_statement.2025-04.0",
+   "day": "2025-04-02",
+   "narration": "UPI CR ANAND RETAIL",
+   "debit": "0",
+   "credit": "198007.00",
+   "category": "customer_receipt",
+   "sorted_by": "model"
+  },
+  {
+   "key": "bank_statement.2025-04.1",
+   "day": "2025-04-02",
+   "narration": "UPI CR MODERN MART",
+   "debit": "0",
+   "credit": "206307.00",
+   "category": "customer_receipt",
+   "sorted_by": "model"
+  },
+  {
+   "key": "bank_statement.2025-04.2",
+   "day": "2025-04-02",
+   "narration": "RTGS DR HINDUSTAN SUPPLY CO",
+   "debit": "404314.00",
+   "credit": "0",
+   "category": "supplier_payment",
+   "sorted_by": "model"
+  },
+  {
+   "key": "bank_statement.2025-04.3",
+   "day": "2025-04-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-04.4",
+   "day": "2025-04-05",
+   "narration": "IMPS CR ROYAL TRADERS",
+   "debit": "0",
+   "credit": "229174.00",
+   "category": "customer_receipt",
+   "sorted_by": "model"
+  },
+  {
+   "key": "bank_statement.2025-04.5",
+   "day": "2025-04-05",
+   "narration": "UPI CR SAI ENTERPRISES",
+   "debit": "0",
+   "credit": "329118.00",
+   "category": "customer_receipt",
+   "sorted_by": "model"
+  },
+  {
+   "key": "bank_statement.2025-04.6",
+   "day": "2025-04-05",
+   "narration": "RTGS DR BHARAT WHOLESALE",
+   "debit": "515792.00",
+   "credit": "0",
+   "category": "supplier_payment",
+   "sorted_by": "model"
+  },
+  {
+   "key": "bank_statement.2025-04.7",
+   "day": "2025-04-10",
+   "narration": "CASH DEPOSIT SELF",
+   "debit": "0",
+   "credit": "132240.00",
+   "category": "cash_deposit",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-05.2",
+   "day": "2025-05-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-06.6",
+   "day": "2025-06-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-07.4",
+   "day": "2025-07-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-08.1",
+   "day": "2025-08-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-09.3",
+   "day": "2025-09-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-10.5",
+   "day": "2025-10-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-11.2",
+   "day": "2025-11-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2025-12.1",
+   "day": "2025-12-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2026-01.2",
+   "day": "2026-01-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2026-02.2",
+   "day": "2026-02-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  },
+  {
+   "key": "bank_statement.2026-03.4",
+   "day": "2026-03-05",
+   "narration": "NACH DR KINARA CAPITAL",
+   "debit": "42500.00",
+   "credit": "0",
+   "category": "loan_repayment",
+   "sorted_by": "rule"
+  }
+ ]
+}

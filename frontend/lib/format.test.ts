@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { percent, rupees, times } from "./format";
+import { fromPaise, paise, percent, rupees, times } from "./format";
 
 describe("rupees", () => {
   it.each([
@@ -25,4 +25,9 @@ it("shows ratios and shares", () => {
   expect(times("1.0833")).toBe("1.08x");
   expect(percent("0.286")).toBe("28.6%");
   expect(times(null)).toBe("—");
+});
+
+it("adds amounts exactly, in paise", () => {
+  expect(fromPaise(paise("0.10") + paise("0.20"))).toBe("0.30");
+  expect(fromPaise(paise("100") - paise("250.5"))).toBe("-150.50");
 });
