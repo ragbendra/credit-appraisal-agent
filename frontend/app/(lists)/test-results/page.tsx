@@ -1,5 +1,5 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { TestResultsScreen } from "@/components/test-results/TestResultsScreen";
 
 export default function TestResultsPage() {
-  return <NotBuilt title="Test results" />;
+  return <TestResultsScreen />;
 }
