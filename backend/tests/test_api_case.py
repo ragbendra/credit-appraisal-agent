@@ -46,6 +46,7 @@ def test_a_clean_case_from_upload_to_decision(client, tmp_path):
     shown = client.get(url).json()
     assert (shown["status"], shown["result"], shown["unverified"]) == ("review", "WITHIN_POLICY", 0)
     assert shown["missing_documents"] == [] and shown["missing_months"] == []
+    assert shown["documents"][0]["uploaded_at"]
     revenue = value(client, url, "profit_and_loss.2025-26.revenue")
     assert revenue["document_id"] and revenue["page"] == 1 and len(revenue["box"]) == 4
     findings = client.get(f"{url}/findings").json()
