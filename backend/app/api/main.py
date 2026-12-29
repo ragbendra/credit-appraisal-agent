@@ -130,14 +130,24 @@ def summary(conn, case):
         "SELECT count(*) AS n FROM case_values WHERE case_id = %s AND status = 'escalated'",
         [case["id"]],
     ).fetchone()["n"]
+    requested = conn.execute(
+        "SELECT value FROM case_values WHERE case_id = %s AND key = 'application.amount_requested'",
+        [case["id"]],
+    ).fetchone()
+    rows = conn.execute("SELECT kind FROM documents WHERE case_id = %s", [case["id"]])
+    kinds = {row["kind"] for row in rows}
+    open_flags = [f for f in result["flags"] if not f["dismissed"]] if result else []
     return {
+        "amount_requested": requested and requested["value"],
+        "missing_documents": [k for k in REQUIRED if k not in kinds],
+        "first_flag": open_flags[0]["title"] if open_flags else None,
         "id": case["id"],
         "name": case["name"],
         "status": case["status"],
         "step": case["step"],
         "version": case["version"],
         "result": "ERROR" if case["status"] == "error" else result and result["result"],
-        "open_flags": sum(not f["dismissed"] for f in result["flags"]) if result else 0,
+        "open_flags": len(open_flags),
         "unverified": unverified,
         "decision": case["decision"],
         "created_at": case["created_at"].isoformat(),
@@ -174,7 +184,6 @@ def show_case(case_id: int, conn: Db):
         "SELECT id, name, kind, month, page_sizes FROM documents WHERE case_id = %s ORDER BY id",
         [case_id],
     ).fetchall()
-    kinds = {d["kind"] for d in documents}
     job = conn.execute(
         "SELECT status, error FROM jobs WHERE case_id = %s AND kind = 'run'"
         " ORDER BY id DESC LIMIT 1",
@@ -188,15 +197,9 @@ def show_case(case_id: int, conn: Db):
         year, month = map(int, max(months).split("-"))
         start = year if month >= 4 else year - 1
         missing_months = [m for m in year_months(f"{start}-00") if m not in months]
-    requested = conn.execute(
-        "SELECT value FROM case_values WHERE case_id = %s AND key = 'application.amount_requested'",
-        [case_id],
-    ).fetchone()
     return {
         **summary(conn, case),
-        "amount_requested": requested and requested["value"],
         "documents": documents,
-        "missing_documents": [k for k in REQUIRED if k not in kinds],
         "missing_months": missing_months,
         "job": job,
         "error": case["error"],
