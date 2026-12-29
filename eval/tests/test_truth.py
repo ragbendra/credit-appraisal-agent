@@ -1,5 +1,10 @@
-"""Check each generated case against what its scenario says is planted."""
+"""Check each generated case against what its scenario says is planted.
 
+The building cases are checked by default. Once the build is frozen, set TRUTH_SET=final
+to check the final cases the same way before they are run.
+"""
+
+import os
 from datetime import date
 from itertools import combinations
 from pathlib import Path
@@ -7,12 +12,14 @@ from pathlib import Path
 import pytest
 import yaml
 
+from eval.generator.final_cases import FINAL_CASES
 from eval.generator.scenarios import BUILDING_CASES
 from eval.generator.truth import ASSET_SIDE, LIABILITY_SIDE, build
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES = yaml.safe_load((ROOT / "policy/rules.yaml").read_text(encoding="utf-8"))["rules"]
-CASES = {s["case_id"]: build(s) for s in BUILDING_CASES}
+SCENARIOS = FINAL_CASES if os.environ.get("TRUTH_SET") == "final" else BUILDING_CASES
+CASES = {s["case_id"]: build(s) for s in SCENARIOS}
 LENDER_WORDS = ("NACH", "FINANCE", "CAPITAL")
 
 
@@ -254,7 +261,7 @@ def test_documents_are_consistent(case):
     assert declared <= (sheet["long_term_borrowings"] + sheet["current_portion_long_term_debt"])
 
 
-def test_building_set_covers_every_flag_and_result():
+def test_set_covers_every_flag_and_result():
     flags = {f for c in CASES.values() for f in c["expected"]["flags"]}
     assert flags == {f"F{i}" for i in range(1, 10)}
     assert {c["expected"]["result"] for c in CASES.values()} == {
@@ -266,4 +273,4 @@ def test_building_set_covers_every_flag_and_result():
 
 
 def test_same_seed_gives_same_case():
-    assert [build(s) for s in BUILDING_CASES] == [CASES[s["case_id"]] for s in BUILDING_CASES]
+    assert [build(s) for s in SCENARIOS] == [CASES[s["case_id"]] for s in SCENARIOS]
