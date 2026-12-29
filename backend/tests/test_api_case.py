@@ -56,6 +56,9 @@ def test_a_clean_case_from_upload_to_decision(client, tmp_path):
     assert findings["sales"]["revenue"] == revenue["value"]
     assert findings["sales"]["adjusted_credits"] == findings["bank"]["adjusted_credits"]
     assert shown["amount_requested"] == value(client, url, "application.amount_requested")["value"]
+    listed = client.get("/cases").json()[0]
+    assert listed["amount_requested"] == shown["amount_requested"]
+    assert (listed["missing_documents"], listed["first_flag"]) == ([], None)
     assert client.get(f"{url}/transactions").json()[0]["category"]
 
     assert change(client, url, revenue, action="correct", value="100").status_code == 422
