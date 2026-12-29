@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/Button";
+import { DEMO, DEMO_NOTE } from "@/lib/demo";
 import { ease, press, timing } from "@/lib/motion";
 import type { CaseDetail } from "@/lib/types";
 
@@ -14,6 +15,7 @@ const STEPS = [
   ["reading", "Reading the documents"],
   ["sorting", "Sorting the bank transactions"],
   ["assessed", "Applying the policy"],
+  ["memo", "Writing the draft memo"],
 ] as const;
 
 /** Where the pipeline is. It only ever shows what the backend reports. */
@@ -23,7 +25,7 @@ function Progress({ step }: { step: string | null }) {
     STEPS.findIndex(([key]) => key === step),
   );
   return (
-    <ol className="grid grid-cols-4 gap-gutter-xs" aria-label="Processing steps">
+    <ol className="grid grid-cols-5 gap-gutter-xs" aria-label="Processing steps">
       {STEPS.map(([key, text], index) => (
         <li key={key} className="flex flex-col gap-gutter-xs" aria-current={index === at}>
           <span className="block h-1.5 bg-rule overflow-hidden">
@@ -82,7 +84,7 @@ export function Process({ data, onRun }: { data: CaseDetail; onRun: () => Promis
           <Button
             size="md"
             variant={done ? "secondary" : "primary"}
-            disabled={working || data.documents.length === 0}
+            disabled={DEMO || working || data.documents.length === 0}
             onClick={run}
           >
             {done || data.status === "error" ? "Process again" : "Process case"}
@@ -98,11 +100,13 @@ export function Process({ data, onRun }: { data: CaseDetail; onRun: () => Promis
           </MotionLink>
         )}
         <span className="font-body text-body-sm text-ink-muted">
-          {data.status === "review"
-            ? "Uploading or processing again clears your corrections and dismissals."
-            : data.documents.length === 0
-              ? "Upload a file first."
-              : null}
+          {DEMO && data.status !== "closed"
+            ? DEMO_NOTE
+            : data.status === "review"
+              ? "Uploading or processing again clears your corrections and dismissals."
+              : data.documents.length === 0
+                ? "Upload a file first."
+                : null}
         </span>
       </div>
       {problem && (

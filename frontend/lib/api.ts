@@ -1,3 +1,4 @@
+import { DEMO, DEMO_NOTE, demoFile } from "./demo";
 import type {
   AuditEvent,
   CaseDetail,
@@ -5,6 +6,8 @@ import type {
   CaseValue,
   DecisionKind,
   Findings,
+  Memo,
+  PolicyAnswer,
   Transaction,
 } from "./types";
 
@@ -31,7 +34,7 @@ function messageOf(body: unknown, status: number): string {
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, init);
+  const response = await fetch(DEMO ? demoFile(path) : `/api${path}`, init);
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(messageOf(body, response.status), response.status);
   return body as T;
@@ -42,6 +45,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
  * once more with the same key, so the action cannot happen twice.
  */
 async function post<T>(path: string, body: unknown): Promise<T> {
+  if (DEMO) throw new ApiError(DEMO_NOTE, 403);
   const headers: Record<string, string> = { "Idempotency-Key": crypto.randomUUID() };
   const isForm = body instanceof FormData;
   if (!isForm) headers["Content-Type"] = "application/json";
@@ -62,10 +66,16 @@ export const api = {
   values: (id: number) => request<CaseValue[]>(`/cases/${id}/values`),
   findings: (id: number) => request<Findings>(`/cases/${id}/findings`),
   transactions: (id: number) => request<Transaction[]>(`/cases/${id}/transactions`),
+  memo: (id: number) => request<Memo>(`/cases/${id}/memo`),
   audit: (id: number) => request<AuditEvent[]>(`/cases/${id}/audit`),
-  pageImage: (id: number, document: number, page: number) =>
-    `/api/cases/${id}/documents/${document}/pages/${page}`,
+  pageImage: (id: number, document: number, page: number) => {
+    const path = `/cases/${id}/documents/${document}/pages/${page}`;
+    return DEMO ? demoFile(path, "png") : `/api${path}`;
+  },
 
+  /** Only the demo has these: answers saved when it was exported. */
+  savedAnswers: () => request<(PolicyAnswer & { question: string })[]>("/policy/answers"),
+  askPolicy: (question: string) => post<PolicyAnswer>("/policy/ask", { question }),
   createCase: (name: string) => post<CaseSummary>("/cases", { name }),
   upload: (id: number, file: File) => {
     const form = new FormData();

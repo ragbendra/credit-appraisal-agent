@@ -6,7 +6,15 @@ export type Result =
 export type CaseStatus = "draft" | "queued" | "running" | "review" | "error" | "closed";
 
 export type Step =
-  "queued" | "documents" | "reading" | "sorting" | "assessed" | "verify" | "decision" | "closed";
+  | "queued"
+  | "documents"
+  | "reading"
+  | "sorting"
+  | "assessed"
+  | "verify"
+  | "memo"
+  | "decision"
+  | "closed";
 
 export type DecisionKind = "approve" | "refer" | "decline";
 
@@ -55,7 +63,12 @@ export interface CaseValue {
   document_id: number | null;
   document: string | null;
   page: number | null;
+  /** In PDF points from the top left of the page: x0, top, x1, bottom. */
   box: [number, number, number, number] | null;
+  type: "money" | "number" | "date" | "text";
+  /** Set once the value has been corrected. */
+  old_value: string | null;
+  correction_reason: string | null;
 }
 
 export interface Figure {
@@ -99,6 +112,13 @@ export interface Findings {
   policy: PolicyRule[];
 }
 
+export interface PolicyAnswer {
+  supported: boolean;
+  answer: string;
+  /** The clauses the answer rests on. Empty when nothing supports one. */
+  clauses: { id: string; title: string; text: string }[];
+}
+
 export interface PolicyRule {
   id: string;
   title: string;
@@ -121,4 +141,27 @@ export interface AuditEvent {
   action: string;
   detail: Record<string, unknown>;
   created_at: string;
+}
+
+export interface MemoRow {
+  cells: string[];
+  /** Value and transaction keys. */
+  sources: string[];
+}
+
+export interface MemoSection {
+  id: string;
+  title: string;
+  written_by: "model" | "template" | "code";
+  sentences: { text: string; sources: string[] }[];
+  columns: string[];
+  rows: MemoRow[];
+}
+
+export interface Memo {
+  name: string;
+  result: Result;
+  version: number;
+  sections: MemoSection[];
+  decision: { decision: DecisionKind; reason: string; decided_at: string } | null;
 }

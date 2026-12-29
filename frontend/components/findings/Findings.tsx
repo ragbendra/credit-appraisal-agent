@@ -5,6 +5,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { EmptyState, ErrorState, Skeleton } from "@/components/States";
 import { Sheet } from "@/components/Sheet";
 import { api, ApiError } from "@/lib/api";
+import { DEMO, DEMO_NOTE } from "@/lib/demo";
 import { viewFindings } from "@/lib/findings";
 import { OnceScope } from "@/lib/once";
 import type { CaseDetail } from "@/lib/types";
@@ -15,6 +16,7 @@ const STEPS: Record<string, string> = {
   reading: "Reading the documents",
   sorting: "Sorting the bank transactions",
   documents: "Waiting for documents",
+  memo: "Writing the draft memo",
 };
 
 /** Two sheets in the shape of the real ones, so nothing jumps. */
@@ -116,7 +118,7 @@ export function Findings({ caseId }: { caseId: number }) {
       <Desk
         view={view}
         onDismiss={dismiss}
-        locked={shown.data.status === "review" ? null : "The case is closed."}
+        locked={DEMO ? DEMO_NOTE : shown.data.status === "review" ? null : "The case is closed."}
       />
     </OnceScope>
   );
