@@ -50,6 +50,12 @@ def test_a_clean_case_from_upload_to_decision(client, tmp_path):
     assert revenue["document_id"] and revenue["page"] == 1 and len(revenue["box"]) == 4
     findings = client.get(f"{url}/findings").json()
     assert findings["rules"]["P1"] == "PASS" and findings["loan"]["suggested"]
+    # What the findings screen shows beside the results.
+    assert [r["id"] for r in findings["policy"]] == [f"P{n}" for n in range(1, 9)]
+    assert findings["metrics"]["returned_payments"]["value"] is not None
+    assert findings["sales"]["revenue"] == revenue["value"]
+    assert findings["sales"]["adjusted_credits"] == findings["bank"]["adjusted_credits"]
+    assert shown["amount_requested"] == value(client, url, "application.amount_requested")["value"]
     assert client.get(f"{url}/transactions").json()[0]["category"]
 
     assert change(client, url, revenue, action="correct", value="100").status_code == 422
