@@ -1,6 +1,7 @@
 """Building cases through the API and the worker, with a fake model."""
 
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -185,3 +186,14 @@ def test_the_demo_has_the_memo_of_a_case_that_has_one(client, tmp_path):
     export(fetch, lambda q: b"{}", {case_id}, tmp_path / "demo")
     saved = tmp_path / "demo" / "cases" / str(case_id) / "memo.json"
     assert json.loads(saved.read_bytes()) == client.get(f"{url}/memo").json()
+
+
+def test_every_number_in_the_memo_has_a_source(client, tmp_path):
+    for name in ("B07", "B09"):  # a sales gap and a missing month have no row of their own
+        url = assessed_case(client, tmp_path / name, name)
+        for section in client.get(f"{url}/memo").json()["sections"]:
+            items = [(s["text"], s["sources"]) for s in section["sentences"]]
+            items += [(" ".join(r["cells"]), r["sources"]) for r in section["rows"]]
+            for text, sources in items:
+                numbered = re.search(r"\b(?![PGF]\d\b)[1-9]", text)
+                assert sources or not numbered, (name, section["id"], text)
