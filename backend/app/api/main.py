@@ -25,6 +25,7 @@ from app.extract.pdf import period_month, read_pdf
 from app.extract.values import CONFIRMED, CORRECTED, parse_date, year_months
 from app.money import parse_amount
 from app.reading import REQUIRED
+from app.rules import load_rules
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PAGES = 30
@@ -187,8 +188,13 @@ def show_case(case_id: int, conn: Db):
         year, month = map(int, max(months).split("-"))
         start = year if month >= 4 else year - 1
         missing_months = [m for m in year_months(f"{start}-00") if m not in months]
+    requested = conn.execute(
+        "SELECT value FROM case_values WHERE case_id = %s AND key = 'application.amount_requested'",
+        [case_id],
+    ).fetchone()
     return {
         **summary(conn, case),
+        "amount_requested": requested and requested["value"],
         "documents": documents,
         "missing_documents": [k for k in REQUIRED if k not in kinds],
         "missing_months": missing_months,
@@ -390,7 +396,7 @@ def findings(case_id: int, conn: Db):
     result = store.latest_result(conn, case_id)
     if not result:
         raise HTTPException(404, "The case has not been assessed yet")
-    return result
+    return {**result, "policy": load_rules()["rules"]}
 
 
 @app.post("/cases/{case_id}/flags/{flag_key:path}")

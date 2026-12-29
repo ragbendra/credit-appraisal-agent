@@ -27,6 +27,7 @@ class Assessment:
     flags: list = field(default_factory=list)  # open and dismissed
     ratios: dict = field(default_factory=dict)
     totals: dict = field(default_factory=dict)
+    metrics: dict = field(default_factory=dict)  # what each policy rule was given
     loan: dict | None = None
     sales: dict | None = None
     bank: dict | None = None
@@ -136,6 +137,12 @@ def assess(reading, transactions=None, dismissed=frozenset()):
             all_credits=bank["all_credits"],
         )
         figures["largest_sales_gap"] = out.sales["largest_sales_gap"]
+        # The figures that were compared, for showing side by side.
+        out.sales.update(
+            revenue=profit.get("revenue"),
+            gst_taxable_sales=calc.total(*taxable) if months else None,
+            adjusted_credits=adjusted,
+        )
 
         gap = figures["largest_sales_gap"].value
         if gap is not None and gap > Decimal("0.15"):
@@ -166,6 +173,7 @@ def assess(reading, transactions=None, dismissed=frozenset()):
             figures["undisclosed_loans"] = figure(sum(f.key not in dismissed for f in hidden))
 
     out.flags.sort(key=lambda f: (f.id, f.key))
+    out.metrics = figures
     out.rules = apply_policy(figures)
 
     open_flags = [f for f in out.flags if f.key not in dismissed]
