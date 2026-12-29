@@ -33,6 +33,7 @@ export interface CaseDocument {
   kind: string | null;
   month: string | null;
   page_sizes: [number, number][];
+  uploaded_at: string;
 }
 
 export interface CaseDetail extends CaseSummary {
