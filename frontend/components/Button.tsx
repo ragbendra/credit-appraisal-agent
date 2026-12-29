@@ -1,15 +1,32 @@
 "use client";
 
-import { type ButtonHTMLAttributes, type MouseEvent, useRef, useState } from "react";
-import styles from "./Button.module.css";
+import { type HTMLMotionProps, motion } from "motion/react";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { press } from "@/lib/motion";
 
-type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
-  variant?: "primary" | "secondary";
+// Class names as in the Stitch buttons.
+const BASE =
+  "relative px-gutter-sm py-gutter-xs border border-ink-navy font-label text-label-sm uppercase rounded-none";
+const VARIANTS = {
+  primary: "bg-ink-navy text-paper hover:bg-ink-muted",
+  secondary: "bg-paper text-ink-navy hover:bg-rule-soft",
+};
+
+type Props = Omit<HTMLMotionProps<"button">, "onClick" | "children"> & {
+  children?: ReactNode;
+  variant?: keyof typeof VARIANTS;
   /** Return a promise to show progress and ignore clicks until it settles. */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
 };
 
-export function Button({ variant = "secondary", onClick, disabled, children, ...rest }: Props) {
+export function Button({
+  variant = "secondary",
+  onClick,
+  disabled,
+  className = "",
+  children,
+  ...rest
+}: Props) {
   const [pending, setPending] = useState(false);
   const busy = useRef(false); // state alone updates too late to stop a double click
 
@@ -27,18 +44,26 @@ export function Button({ variant = "secondary", onClick, disabled, children, ...
     }
   }
 
+  const off = disabled || pending;
   return (
-    <button
+    <motion.button
       type="button"
       {...rest}
-      className={`${styles.button} ${styles[variant]}`}
-      disabled={disabled || pending}
+      {...(off ? {} : press)}
+      className={`${BASE} ${VARIANTS[variant]} ${disabled ? "opacity-50" : ""} ${className}`}
+      disabled={off}
       aria-busy={pending}
       onClick={click}
     >
       {/* The label stays in place so the button does not change width. */}
-      <span className={pending ? styles.hidden : undefined}>{children}</span>
-      {pending && <span className={styles.spinner} role="status" aria-label="Working" />}
-    </button>
+      <span className={pending ? "invisible" : undefined}>{children}</span>
+      {pending && (
+        <span
+          className="absolute inset-0 m-auto h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent"
+          role="status"
+          aria-label="Working"
+        />
+      )}
+    </motion.button>
   );
 }

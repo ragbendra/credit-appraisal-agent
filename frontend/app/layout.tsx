@@ -14,12 +14,12 @@ export const metadata: Metadata = { title: "Credit Desk" };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" style={cssTimings as CSSProperties}>
-      <body>
+      <body className="bg-desk text-ink-navy font-body antialiased">
         <Providers>
-          <header>
+          <div className="min-h-screen flex flex-col">
             <SiteHeader />
-          </header>
-          {children}
+            {children}
+          </div>
         </Providers>
       </body>
     </html>

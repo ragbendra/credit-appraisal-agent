@@ -1,13 +1,17 @@
 "use client";
 
+import { motion } from "motion/react";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import useSWR from "swr";
 import { api } from "@/lib/api";
+import { lift, spring } from "@/lib/motion";
+import { sampleCase } from "@/lib/sample/findings";
 import { Skeleton } from "./States";
-import styles from "./CaseBar.module.css";
 
-const TABS = ["documents", "verify", "findings", "memo"];
+const MotionLink = motion.create(Link);
+
+const TABS = ["Documents", "Verify", "Findings", "Memo"];
 
 const STATUS = {
   draft: "Draft",
@@ -18,38 +22,62 @@ const STATUS = {
   closed: "Closed",
 };
 
-/** The case name and tabs. It stays put while the tab content changes. */
-export function CaseBar() {
-  const { id } = useParams<{ id: string }>();
+/** The case name and tabs. */
+export function CaseBar({ id }: { id: string }) {
   const path = usePathname();
-  const { data, error } = useSWR(["case", id], () => api.case(Number(id)), {
+  const sample = id === "sample";
+  const { data, error } = useSWR(sample ? null : ["case", id], () => api.case(Number(id)), {
     // Keep looking while the worker is busy.
     refreshInterval: (latest) =>
       latest && ["queued", "running"].includes(latest.status) ? 1500 : 0,
   });
+  const name = sample ? sampleCase.name : (data?.name ?? (error ? "Case not loaded" : null));
   return (
-    <div className={styles.bar}>
-      <div className={`wrap ${styles.row}`}>
-        <div className={styles.title}>
-          <h1 className="headline">
-            {data?.name ?? (error ? "Case not loaded" : <Skeleton width={180} />)}
+    <div className="border-t border-rule bg-rule-soft">
+      <div className="max-w-[1360px] mx-auto px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+        <div className="flex flex-wrap items-baseline gap-gutter-md">
+          <h1 className="font-headline text-headline-md text-ink-navy">
+            {name ?? <Skeleton width={180} />}
           </h1>
-          <span className="small muted" role="status">
-            {data ? STATUS[data.status] : error ? error.message : <Skeleton width={140} />}
+          <span className="font-body text-body-sm text-ink-muted tabular-nums" role="status">
+            {sample ? (
+              <>
+                Requested{" "}
+                <strong className="font-semibold text-ink-navy">{sampleCase.requested}</strong> ·{" "}
+                {sampleCase.facility}
+              </>
+            ) : data ? (
+              STATUS[data.status]
+            ) : error ? (
+              error.message
+            ) : (
+              <Skeleton width={140} />
+            )}
           </span>
         </div>
-        <nav aria-label="Case" className={styles.tabs}>
+
+        <nav aria-label="Case navigation" className="flex flex-wrap items-center gap-gutter-xs">
           {TABS.map((tab) => {
-            const href = `/cases/${id}/${tab}`;
+            const href = `/cases/${id}/${tab.toLowerCase()}`;
+            const current = path === href;
             return (
-              <Link
+              <MotionLink
                 key={tab}
                 href={href}
-                className={`label ${styles.tab}`}
-                aria-current={path === href ? "page" : undefined}
+                aria-current={current ? "page" : undefined}
+                className={`relative px-gutter-md py-gutter-xs font-label text-label-sm uppercase tracking-wider border border-transparent ${current ? "text-ink-navy font-semibold" : "text-ink-muted hover:text-ink-navy"}`}
+                {...lift}
               >
-                {tab}
-              </Link>
+                {/* The white tab slides to the page you open. */}
+                {current && (
+                  <motion.span
+                    layoutId="case-tab"
+                    className="absolute -inset-px border border-ink-navy bg-paper"
+                    transition={spring}
+                  />
+                )}
+                <span className="relative">{tab}</span>
+              </MotionLink>
             );
           })}
         </nav>

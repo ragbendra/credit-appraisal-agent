@@ -3,7 +3,7 @@ import { EmptyState } from "@/components/States";
 
 export default function NotFound() {
   return (
-    <main className="wrap" style={{ paddingTop: 24 }}>
+    <main className="flex-1 px-gutter-lg py-gutter-lg">
       <Sheet>
         <EmptyState title="Page not found" />
       </Sheet>
