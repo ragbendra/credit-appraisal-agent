@@ -1,15 +1,27 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Stamp } from "@/components/Stamp";
+import type { FindingsView, Reason } from "@/lib/findings";
 import { ease, timing } from "@/lib/motion";
 import { useFirstTime } from "@/lib/once";
-import { flags, verdict } from "@/lib/sample/findings";
 import type { Link } from "./links";
 
-export function Verdict({ onLink }: { onLink: Link }) {
+/** Saves a dismissal. Rejects with a message to show. */
+export type Dismiss = (flagKey: string, reason: string) => Promise<void>;
+
+interface Props {
+  verdict: FindingsView["verdict"];
+  reasons: Reason[];
+  onLink: Link;
+  onDismiss: Dismiss;
+  /** Why nothing can be dismissed now, or null when it can. */
+  locked: string | null;
+}
+
+export function Verdict({ verdict, reasons, onLink, onDismiss, locked }: Props) {
   const [first, done] = useFirstTime("findings-flags");
   return (
     <section
@@ -17,27 +29,39 @@ export function Verdict({ onLink }: { onLink: Link }) {
       className="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg items-center pb-gutter-lg border-b-2 border-ink-navy"
     >
       <div className="md:col-span-5 flex flex-col items-start justify-center py-gutter-sm">
-        <Stamp id="findings-stamp" {...verdict} />
+        <Stamp
+          key={verdict.result}
+          id={`findings-stamp-${verdict.result}`}
+          result={verdict.result}
+          heading={verdict.heading}
+          note={verdict.note}
+        />
       </div>
       <div className="md:col-span-7 flex flex-col gap-gutter-sm">
         <h2 id="verdict-heading" className="font-headline text-headline-md text-ink-navy">
-          {verdict.reasonsTitle}
+          {verdict.title}
         </h2>
         <ol className="flex flex-col border-t border-rule">
-          {flags.map((flag, index) => (
+          {reasons.map((reason, index) => (
             <motion.li
-              key={flag.id}
+              key={reason.key}
               className="py-gutter-sm border-b border-rule-soft flex flex-col gap-gutter-xs"
               initial={first ? { opacity: 0, x: 16 } : false}
               animate={{ opacity: 1, x: 0 }}
               transition={{
                 duration: timing.reveal,
                 ease,
-                delay: timing.stamp + index * timing.stagger * 2,
+                delay: timing.stamp + Math.min(index, 8) * timing.stagger * 2,
               }}
               onAnimationComplete={done}
             >
-              <Flag flag={flag} number={index + 1} onLink={onLink} />
+              <Item
+                item={reason}
+                number={index + 1}
+                onLink={onLink}
+                onDismiss={onDismiss}
+                locked={locked}
+              />
             </motion.li>
           ))}
         </ol>
@@ -46,27 +70,46 @@ export function Verdict({ onLink }: { onLink: Link }) {
   );
 }
 
-function Flag({
-  flag,
+function Item({
+  item,
   number,
   onLink,
+  onDismiss,
+  locked,
 }: {
-  flag: (typeof flags)[number];
+  item: Reason;
   number: number;
   onLink: Link;
+  onDismiss: Dismiss;
+  locked: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [missing, setMissing] = useState(false);
-  const [reason, setReason] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const busy = useRef(false);
   const label = String(number).padStart(2, "0");
   const still = useReducedMotion();
+  const dismissed = item.dismissal !== null;
+  const linked = item.evidence.length > 0;
+
+  async function save() {
+    if (busy.current || !item.flagKey) return;
+    if (!input.trim()) return setProblem("Reason is required to dismiss.");
+    busy.current = true;
+    setProblem(null);
+    try {
+      await onDismiss(item.flagKey, input.trim());
+      setOpen(false);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "It could not be saved.");
+    } finally {
+      busy.current = false;
+    }
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!input.trim()) return setMissing(true);
-    setReason(input.trim());
-    setOpen(false);
+    void save();
   }
 
   return (
@@ -74,28 +117,28 @@ function Flag({
       <div className="flex items-baseline justify-between gap-gutter-sm">
         {/* Choosing a reason shows its rows on the evidence sheet. */}
         <motion.div
-          role="button"
-          tabIndex={0}
-          className="flex items-baseline gap-gutter-sm cursor-pointer"
-          whileHover={{ x: 3 }}
+          role={linked ? "button" : undefined}
+          tabIndex={linked ? 0 : undefined}
+          className={`flex items-baseline gap-gutter-sm ${linked ? "cursor-pointer" : ""}`}
+          whileHover={linked ? { x: 3 } : undefined}
           transition={{ duration: timing.press }}
-          onClick={(e) => onLink(e.currentTarget, flag.evidence)}
+          onClick={(e) => linked && onLink(e.currentTarget, item.evidence)}
           onKeyDown={(e) => {
-            if (e.key !== "Enter" && e.key !== " ") return;
+            if (!linked || (e.key !== "Enter" && e.key !== " ")) return;
             e.preventDefault();
-            onLink(e.currentTarget, flag.evidence);
+            onLink(e.currentTarget, item.evidence);
           }}
         >
           <span className="font-label text-label-md text-red-pencil tabular-nums shrink-0">
             {label}
           </span>
           <p
-            className={`font-body text-body-md tabular-nums text-pretty transition-colors ${reason ? "line-through text-ink-muted" : "text-ink-navy"}`}
+            className={`font-body text-body-md tabular-nums text-pretty transition-colors ${dismissed ? "line-through text-ink-muted" : "text-ink-navy"}`}
           >
-            <strong className="font-semibold">{flag.title}</strong> — {flag.detail}
+            <strong className="font-semibold">{item.title}</strong> — {item.detail}
           </p>
         </motion.div>
-        {reason && (
+        {dismissed && (
           <motion.span
             className="shrink-0 px-gutter-xs py-0.5 border border-ink-navy bg-rule-soft text-ink-navy font-label text-label-sm uppercase"
             initial={{ opacity: 0, scale: 1.4 }}
@@ -106,39 +149,45 @@ function Flag({
         )}
       </div>
       <div className="pl-6 flex flex-col gap-gutter-xs">
-        <p className="font-body text-body-sm text-ink-muted text-pretty">
-          <strong className="font-label text-label-sm uppercase text-ink-navy">Rule:</strong>{" "}
-          {flag.rule}
-        </p>
-        <p className="font-body text-body-sm text-ink-muted text-pretty">
-          <strong className="font-label text-label-sm uppercase text-ink-navy">
-            Ask borrower:
-          </strong>{" "}
-          {flag.question}
-        </p>
-        {reason && (
+        {item.rule && (
+          <p className="font-body text-body-sm text-ink-muted text-pretty">
+            <strong className="font-label text-label-sm uppercase text-ink-navy">Rule:</strong>{" "}
+            {item.rule}
+          </p>
+        )}
+        {item.question && (
+          <p className="font-body text-body-sm text-ink-muted text-pretty">
+            <strong className="font-label text-label-sm uppercase text-ink-navy">
+              Ask borrower:
+            </strong>{" "}
+            {item.question}
+          </p>
+        )}
+        {dismissed && (
           <motion.p
             className="font-body text-body-sm text-ink-navy bg-rule-soft border-l-2 border-ink-navy px-gutter-sm py-gutter-xs"
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
           >
-            Dismissed by officer: {reason}
+            Dismissed: {item.dismissal}
           </motion.p>
         )}
-        {!reason && (
-          <div className="flex items-center gap-gutter-xs pt-gutter-xs">
+        {item.flagKey && !dismissed && (
+          <div className="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
             <Button
+              disabled={locked !== null}
               onClick={() => {
                 setOpen(true);
-                setMissing(false);
+                setProblem(null);
               }}
             >
               Dismiss with reason
             </Button>
+            {locked && <span className="font-body text-body-sm text-ink-muted">{locked}</span>}
           </div>
         )}
         <AnimatePresence initial={false}>
-          {open && (
+          {open && !dismissed && (
             <motion.form
               className="overflow-hidden"
               noValidate
@@ -152,28 +201,29 @@ function Flag({
                 <input
                   autoFocus
                   type="text"
+                  maxLength={500}
                   value={input}
                   onChange={(e) => {
                     setInput(e.target.value);
-                    setMissing(false);
+                    setProblem(null);
                   }}
                   className="w-full border border-ink-navy bg-paper px-gutter-sm py-gutter-xs font-body text-body-sm text-ink-navy rounded-none focus:outline-none focus:ring-1 focus:ring-ink-navy"
                   placeholder={`Required reason for dismissing flag ${label}`}
-                  aria-invalid={missing}
+                  aria-invalid={problem !== null}
                 />
-                {missing && (
+                {problem && (
                   <motion.p
                     className="font-label text-label-sm text-red-pencil"
                     role="alert"
                     initial={{ x: 0 }}
                     animate={{ x: [0, -6, 6, -3, 0] }}
                   >
-                    ! Reason is required to dismiss.
+                    ! {problem}
                   </motion.p>
                 )}
                 <div className="flex items-center justify-end gap-gutter-xs">
                   <Button onClick={() => setOpen(false)}>Cancel</Button>
-                  <Button type="submit" variant="primary">
+                  <Button variant="primary" onClick={save}>
                     Confirm dismiss
                   </Button>
                 </div>

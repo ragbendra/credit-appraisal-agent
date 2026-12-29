@@ -1,23 +1,12 @@
 // What the API returns. Money and ratios are exact decimal text.
 
 export type Result =
-  | "ERROR"
-  | "INSUFFICIENT_INFORMATION"
-  | "OUTSIDE_POLICY"
-  | "REFER"
-  | "WITHIN_POLICY";
+  "ERROR" | "INSUFFICIENT_INFORMATION" | "OUTSIDE_POLICY" | "REFER" | "WITHIN_POLICY";
 
 export type CaseStatus = "draft" | "queued" | "running" | "review" | "error" | "closed";
 
 export type Step =
-  | "queued"
-  | "documents"
-  | "reading"
-  | "sorting"
-  | "assessed"
-  | "verify"
-  | "decision"
-  | "closed";
+  "queued" | "documents" | "reading" | "sorting" | "assessed" | "verify" | "decision" | "closed";
 
 export type DecisionKind = "approve" | "refer" | "decline";
 
@@ -43,6 +32,7 @@ export interface CaseDocument {
 }
 
 export interface CaseDetail extends CaseSummary {
+  amount_requested: string | null;
   documents: CaseDocument[];
   missing_documents: string[];
   missing_months: string[];
@@ -96,9 +86,22 @@ export interface Findings {
     gst_gap: Figure;
     verified: boolean;
     largest_sales_gap: Figure;
+    revenue: string | null;
+    gst_taxable_sales: string | null;
+    adjusted_credits: string | null;
   } | null;
   bank: Record<string, string | number> | null;
   checks: { id: string; ok: boolean; message: string; keys: string[] }[];
+  metrics: Record<string, Figure>;
+  policy: PolicyRule[];
+}
+
+export interface PolicyRule {
+  id: string;
+  title: string;
+  metric: string;
+  unit: "years" | "number" | "percent";
+  pass: { op: ">=" | "<=" | "<" | ">"; value: string };
 }
 
 export interface Transaction {

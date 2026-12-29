@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import useSWR from "swr";
 import { api } from "@/lib/api";
 import { lift, spring } from "@/lib/motion";
-import { sampleCase } from "@/lib/sample/findings";
+import { rupees } from "@/lib/format";
 import { Skeleton } from "./States";
 
 const MotionLink = motion.create(Link);
@@ -25,13 +25,12 @@ const STATUS = {
 /** The case name and tabs. */
 export function CaseBar({ id }: { id: string }) {
   const path = usePathname();
-  const sample = id === "sample";
-  const { data, error } = useSWR(sample ? null : ["case", id], () => api.case(Number(id)), {
+  const { data, error } = useSWR(["case", id], () => api.case(Number(id)), {
     // Keep looking while the worker is busy.
     refreshInterval: (latest) =>
       latest && ["queued", "running"].includes(latest.status) ? 1500 : 0,
   });
-  const name = sample ? sampleCase.name : (data?.name ?? (error ? "Case not loaded" : null));
+  const name = data?.name ?? (error ? "Case not loaded" : null);
   return (
     <div className="border-t border-rule bg-rule-soft">
       <div className="max-w-[1360px] mx-auto px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
@@ -40,14 +39,21 @@ export function CaseBar({ id }: { id: string }) {
             {name ?? <Skeleton width={180} />}
           </h1>
           <span className="font-body text-body-sm text-ink-muted tabular-nums" role="status">
-            {sample ? (
+            {data ? (
               <>
-                Requested{" "}
-                <strong className="font-semibold text-ink-navy">{sampleCase.requested}</strong> ·{" "}
-                {sampleCase.facility}
+                {data.amount_requested && (
+                  <>
+                    Requested{" "}
+                    <strong className="font-semibold text-ink-navy">
+                      {rupees(data.amount_requested)}
+                    </strong>{" "}
+                    · Working capital limit
+                  </>
+                )}
+                {/* A case that is ready says nothing more, as in the design. */}
+                {(!data.amount_requested || data.status !== "review") &&
+                  `${data.amount_requested ? " · " : ""}${STATUS[data.status]}`}
               </>
-            ) : data ? (
-              STATUS[data.status]
             ) : error ? (
               error.message
             ) : (

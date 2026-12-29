@@ -32,7 +32,7 @@ export function CountUp({ id, amount }: { id: string; amount: number }) {
   // Screen readers get the real figure, not the numbers passing by.
   return (
     <>
-      <span ref={ref} aria-hidden="true">
+      <span key={final} ref={ref} aria-hidden="true">
         {final}
       </span>
       <span className="sr-only">{final}</span>

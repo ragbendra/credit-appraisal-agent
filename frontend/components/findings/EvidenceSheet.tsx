@@ -2,16 +2,30 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
+import { Button } from "@/components/Button";
+import type { FindingsView, StatementRow } from "@/lib/findings";
 import { ease, press, spring, timing } from "@/lib/motion";
 import { useFirstTime } from "@/lib/once";
-import { statement, type StatementRow } from "@/lib/sample/findings";
 
 const HIGHLIGHT = "linear-gradient(#FFE45C, #FFE45C)";
 const CELL = "py-gutter-sm font-body text-body-sm tabular-nums";
+const PAGE = 25;
 
-export function EvidenceSheet({ linked, onFilter }: { linked: string[]; onFilter: () => void }) {
+export function EvidenceSheet({
+  statement,
+  linked,
+  onFilter,
+}: {
+  statement: FindingsView["statement"];
+  linked: string[];
+  onFilter: () => void;
+}) {
   const [onlyEvidence, setOnlyEvidence] = useState(false);
+  const [most, setMost] = useState(PAGE);
   const marked = statement.rows.filter((r) => r.mark);
+  const chosen = onlyEvidence ? marked : statement.rows;
+  // A traced row is shown even if it is further down than the list goes.
+  const visible = chosen.filter((row, index) => index < most || linked.includes(row.id));
   const tabs = [
     { only: false, text: `All (${statement.rows.length})` },
     { only: true, text: `Evidence (${marked.length})` },
@@ -22,9 +36,9 @@ export function EvidenceSheet({ linked, onFilter }: { linked: string[]; onFilter
       <div className="border-b-2 border-ink-navy pb-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
         <div>
           <span className="font-label text-label-sm uppercase tracking-wider text-ink-muted block">
-            {statement.eyebrow}
+            EVIDENCE SHEET · BANK STATEMENT
           </span>
-          <h2 className="font-headline text-headline-md text-ink-navy">{statement.account}</h2>
+          <h2 className="font-headline text-headline-md text-ink-navy">{statement.period}</h2>
         </div>
         <div
           className="flex items-center gap-gutter-xs"
@@ -41,6 +55,7 @@ export function EvidenceSheet({ linked, onFilter }: { linked: string[]; onFilter
                 aria-selected={selected}
                 onClick={() => {
                   setOnlyEvidence(tab.only);
+                  setMost(PAGE);
                   onFilter();
                 }}
                 className={`relative px-gutter-sm py-gutter-xs font-label text-label-sm uppercase border rounded-none ${selected ? "border-ink-navy text-paper" : "border-rule bg-paper text-ink-navy hover:border-ink-navy"}`}
@@ -61,25 +76,27 @@ export function EvidenceSheet({ linked, onFilter }: { linked: string[]; onFilter
         </div>
       </div>
 
-      <motion.div
-        className="border-l-4 border-red-pencil bg-red-pencil-tint p-gutter-md flex flex-col gap-gutter-xs"
-        initial={{ opacity: 0, x: 12 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: timing.reveal, ease, delay: timing.stamp }}
-        whileHover={{ x: 3 }}
-      >
-        <div className="flex items-center justify-between gap-gutter-sm">
-          <span className="font-label text-label-sm uppercase tracking-wider text-red-pencil">
-            {statement.noteTitle}
-          </span>
-          <span className="font-label text-label-sm text-red-pencil tabular-nums">
-            {statement.noteRef}
-          </span>
-        </div>
-        <p className="font-body text-body-sm text-ink-navy tabular-nums text-pretty">
-          {statement.note}
-        </p>
-      </motion.div>
+      {statement.note && (
+        <motion.div
+          className="border-l-4 border-red-pencil bg-red-pencil-tint p-gutter-md flex flex-col gap-gutter-xs"
+          initial={{ opacity: 0, x: 12 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: timing.reveal, ease, delay: timing.stamp }}
+          whileHover={{ x: 3 }}
+        >
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <span className="font-label text-label-sm uppercase tracking-wider text-red-pencil">
+              ! RED-PENCIL MARGIN NOTE
+            </span>
+            <span className="font-label text-label-sm text-red-pencil tabular-nums">
+              {statement.note.ref}
+            </span>
+          </div>
+          <p className="font-body text-body-sm text-ink-navy tabular-nums text-pretty">
+            {statement.note.text}
+          </p>
+        </motion.div>
+      )}
 
       <div className="w-full overflow-x-auto">
         <table className="w-full border-collapse text-left">
@@ -107,21 +124,28 @@ export function EvidenceSheet({ linked, onFilter }: { linked: string[]; onFilter
           </thead>
           <tbody>
             <AnimatePresence initial={false}>
-              {statement.rows
-                .filter((r) => !onlyEvidence || r.mark)
-                .map((row, index) => (
-                  <Row key={row.id} row={row} index={index} linked={linked.includes(row.id)} />
-                ))}
+              {visible.map((row, index) => (
+                <Row key={row.id} row={row} index={index} linked={linked.includes(row.id)} />
+              ))}
             </AnimatePresence>
           </tbody>
         </table>
       </div>
 
+      {visible.length === 0 && (
+        <p className="font-body text-body-sm text-ink-muted">No rows to show.</p>
+      )}
+      {chosen.length > most && (
+        <Button onClick={() => setMost((n) => n + PAGE * 4)}>Show more rows</Button>
+      )}
+
       <div className="pt-gutter-xs flex items-center justify-between border-t border-rule">
         <span className="font-label text-label-sm text-ink-muted tabular-nums">
-          {statement.footer}
+          SHOWING {visible.length} OF {statement.rows.length} ENTRIES
         </span>
-        <span className="font-label text-label-sm text-ink-navy uppercase">{statement.legend}</span>
+        <span className="font-label text-label-sm text-ink-navy uppercase">
+          HIGHLIGHTER = AUDIT EVIDENCE
+        </span>
       </div>
     </aside>
   );
@@ -131,7 +155,7 @@ function Row({ row, index, linked }: { row: StatementRow; index: number; linked:
   const [first, done] = useFirstTime(`findings-row-${row.id}`);
   const evidence = Boolean(row.mark);
   const still = useReducedMotion();
-  const delay = first && !still ? timing.stamp + index * timing.stagger : 0;
+  const delay = first && !still ? timing.stamp + Math.min(index, 12) * timing.stagger : 0;
   const sweep = first && !still;
   const strong = evidence ? "text-ink-navy font-semibold" : "";
   return (
@@ -181,7 +205,7 @@ function Row({ row, index, linked }: { row: StatementRow; index: number; linked:
           row.text
         )}
         {row.mark &&
-          (row.mark.undisclosed ? (
+          (row.mark.boxed ? (
             <>
               <br />
               <span className="inline-block mt-gutter-xs px-gutter-xs bg-paper text-red-pencil border border-red-pencil font-label text-label-sm uppercase">

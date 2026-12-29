@@ -1,22 +1,23 @@
 "use client";
 
 import { motion } from "motion/react";
+import type { FindingsView } from "@/lib/findings";
 import { timing } from "@/lib/motion";
 import { useFirstTime } from "@/lib/once";
-import { ratios } from "@/lib/sample/findings";
 import type { Link } from "./links";
+import { MARKS } from "./marks";
 
 const HEAD = "py-gutter-sm font-label text-label-md uppercase tracking-wider text-ink-muted";
 const MARK =
-  "inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 border font-label text-label-sm uppercase";
+  "inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 border font-label text-label-sm uppercase whitespace-nowrap";
 
-export function RatioTable({ onLink }: { onLink: Link }) {
+export function RatioTable({ ratios, onLink }: { ratios: FindingsView["ratios"]; onLink: Link }) {
   const [first, done] = useFirstTime("findings-ratios");
   return (
     <section aria-labelledby="ratios-heading" className="flex flex-col gap-gutter-md">
       <div className="flex items-baseline justify-between gap-gutter-sm">
         <h2 id="ratios-heading" className="font-headline text-headline-md text-ink-navy">
-          {ratios.title}
+          Underwriting ratio ledger
         </h2>
         <span className="font-label text-label-sm uppercase text-ink-muted tabular-nums">
           {ratios.count}
@@ -47,39 +48,41 @@ export function RatioTable({ onLink }: { onLink: Link }) {
             transition={{ staggerChildren: timing.stagger }}
             onAnimationComplete={done}
           >
-            {ratios.rows.map((row) => (
-              <motion.tr
-                key={row.name}
-                className={`border-b border-rule ${row.evidence ? "cursor-pointer" : ""}`}
-                variants={{ hidden: { opacity: 0, x: -10 }, shown: { opacity: 1, x: 0 } }}
-                whileHover={{ backgroundColor: "#ECF1F7" }}
-                tabIndex={row.evidence ? 0 : undefined}
-                onClick={(e) => row.evidence && onLink(e.currentTarget, row.evidence)}
-                onKeyDown={(e) => {
-                  if (!row.evidence || e.key !== "Enter") return;
-                  onLink(e.currentTarget, row.evidence);
-                }}
-              >
-                <td className="py-gutter-sm pr-gutter-md font-body text-body-md text-ink-navy">
-                  {row.name}
-                </td>
-                <td
-                  className={`py-gutter-sm px-gutter-md text-right font-title text-title-md tabular-nums ${row.pass ? "text-ink-navy" : "text-red-pencil"}`}
+            {ratios.rows.map((row) => {
+              const linked = row.evidence.length > 0;
+              const bad = row.tone === "refer" || row.tone === "outside";
+              return (
+                <motion.tr
+                  key={row.name}
+                  className={`border-b border-rule ${linked ? "cursor-pointer" : ""}`}
+                  variants={{ hidden: { opacity: 0, x: -10 }, shown: { opacity: 1, x: 0 } }}
+                  whileHover={{ backgroundColor: "#ECF1F7" }}
+                  tabIndex={linked ? 0 : undefined}
+                  onClick={(e) => linked && onLink(e.currentTarget, row.evidence)}
+                  onKeyDown={(e) => {
+                    if (!linked || e.key !== "Enter") return;
+                    onLink(e.currentTarget, row.evidence);
+                  }}
                 >
-                  {row.observed}
-                </td>
-                <td className="py-gutter-sm px-gutter-md text-right font-body text-body-md text-ink-muted tabular-nums">
-                  {row.policy}
-                </td>
-                <td className="py-gutter-sm pl-gutter-md text-right">
-                  <span
-                    className={`${MARK} ${row.pass ? "bg-stamp-green-tint text-stamp-green border-stamp-green" : "bg-red-pencil-tint text-red-pencil border-red-pencil"}`}
+                  <td className="py-gutter-sm pr-gutter-md font-body text-body-md text-ink-navy">
+                    {row.name}
+                  </td>
+                  <td
+                    className={`py-gutter-sm px-gutter-md text-right font-title text-title-md tabular-nums ${bad ? "text-red-pencil" : "text-ink-navy"}`}
                   >
-                    {row.pass ? "✓ PASS" : "! REVIEW"}
-                  </span>
-                </td>
-              </motion.tr>
-            ))}
+                    {row.observed}
+                  </td>
+                  <td className="py-gutter-sm px-gutter-md text-right font-body text-body-md text-ink-muted tabular-nums">
+                    {row.policy}
+                  </td>
+                  <td className="py-gutter-sm pl-gutter-md text-right">
+                    <span className={`${MARK} ${MARKS[row.tone].className}`}>
+                      {MARKS[row.tone].text}
+                    </span>
+                  </td>
+                </motion.tr>
+              );
+            })}
           </motion.tbody>
         </table>
       </div>

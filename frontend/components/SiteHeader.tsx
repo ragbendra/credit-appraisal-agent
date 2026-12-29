@@ -4,7 +4,6 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { lift } from "@/lib/motion";
-import { sampleCase } from "@/lib/sample/findings";
 import { CaseBar } from "./CaseBar";
 
 const MotionLink = motion.create(Link);
@@ -17,8 +16,7 @@ const LINKS = [
 /** The whole header, with the case row. It stays put while the page content changes. */
 export function SiteHeader() {
   const path = usePathname();
-  const caseId = path.match(/^\/cases\/(\d+|sample)\//)?.[1];
-  const number = caseId === "sample" ? sampleCase.number : caseId;
+  const caseId = path.match(/^\/cases\/(\d+)\//)?.[1];
   return (
     <header className="bg-paper border-b border-ink-navy">
       <div className="max-w-[1360px] mx-auto px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
@@ -57,7 +55,7 @@ export function SiteHeader() {
         {caseId && (
           <div className="flex items-center gap-gutter-sm">
             <span className="font-label text-label-sm uppercase text-ink-muted tabular-nums">
-              CASE #{number}
+              CASE #{caseId}
             </span>
           </div>
         )}

@@ -7,7 +7,7 @@ import { share, waterfall } from "@/lib/chart";
 import { rupees } from "@/lib/format";
 import { ease, press, timing } from "@/lib/motion";
 import { useFirstTime } from "@/lib/once";
-import { moneyTrail } from "@/lib/sample/findings";
+import type { FindingsView } from "@/lib/findings";
 import type { Link } from "./links";
 
 const INK = "#16233A";
@@ -15,8 +15,10 @@ const RED = "#C8312B";
 const MUTED = "#525F78";
 const FONT = "IBM Plex Sans, sans-serif";
 
-export function MoneyTrail({ onLink }: { onLink: Link }) {
-  const { total, removed, adjusted } = moneyTrail;
+type Trail = NonNullable<FindingsView["trail"]>;
+
+export function MoneyTrail({ trail, onLink }: { trail: Trail; onLink: Link }) {
+  const { total, removed, adjusted } = trail;
   const bars = waterfall(total, removed, adjusted);
   const [first, done] = useFirstTime("findings-trail");
   const [over, setOver] = useState<string | null>(null);
@@ -34,11 +36,9 @@ export function MoneyTrail({ onLink }: { onLink: Link }) {
       <div className="flex flex-wrap items-baseline justify-between gap-gutter-sm">
         <div>
           <h2 id="money-trail-heading" className="font-headline text-headline-lg text-ink-navy">
-            {moneyTrail.title}
+            Money trail
           </h2>
-          <p className="font-body text-body-sm text-ink-muted tabular-nums">
-            {moneyTrail.subtitle}
-          </p>
+          <p className="font-body text-body-sm text-ink-muted tabular-nums">{trail.subtitle}</p>
         </div>
         <motion.div
           className="flex items-baseline gap-gutter-sm bg-highlighter px-gutter-sm py-gutter-xs border border-ink-navy"
@@ -131,7 +131,7 @@ export function MoneyTrail({ onLink }: { onLink: Link }) {
                     fontSize="12"
                     fontWeight={weight}
                   >
-                    {isRemoved ? "−" : ""}
+                    {isRemoved && bar.amount > 0 ? "−" : ""}
                     {rupees(String(bar.amount))}
                   </text>
                   <text
@@ -155,7 +155,7 @@ export function MoneyTrail({ onLink }: { onLink: Link }) {
                     fontWeight={bar.kind === "adjusted" ? 600 : undefined}
                   >
                     {isRemoved
-                      ? `−${percent}`
+                      ? `${bar.amount > 0 ? "−" : ""}${percent}`
                       : bar.kind === "adjusted"
                         ? `${percent} net`
                         : percent}

@@ -2,13 +2,13 @@
 
 import { motion } from "motion/react";
 import { CountUp } from "@/components/CountUp";
+import type { FindingsView } from "@/lib/findings";
 import { press } from "@/lib/motion";
-import { sales } from "@/lib/sample/findings";
+import { MARKS } from "./marks";
 
-const PASS =
-  "bg-stamp-green-tint text-stamp-green border border-stamp-green font-label text-label-sm uppercase";
+type Sales = NonNullable<FindingsView["sales"]>;
 
-export function SalesComparison() {
+export function SalesComparison({ sales }: { sales: Sales }) {
   const last = sales.figures.length - 1;
   return (
     <section
@@ -21,12 +21,14 @@ export function SalesComparison() {
             id="sales-comparison-heading"
             className="font-headline text-headline-md text-ink-navy"
           >
-            {sales.title}
+            Sales comparison: GST, accounts &amp; bank
           </h2>
           <p className="font-body text-body-sm text-ink-muted tabular-nums">{sales.subtitle}</p>
         </div>
-        <span className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 ${PASS}`}>
-          {sales.badge}
+        <span
+          className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 border font-label text-label-sm uppercase ${MARKS[sales.badge.tone].className}`}
+        >
+          {sales.badge.text}
         </span>
       </div>
 
@@ -45,7 +47,11 @@ export function SalesComparison() {
                 {figure.label}
               </span>
               <span className="font-figure text-headline-md text-ink-navy tabular-nums">
-                <CountUp id={`findings-sales-${index}`} amount={figure.amount} />
+                {figure.amount === null ? (
+                  "—"
+                ) : (
+                  <CountUp id={`findings-sales-${index}`} amount={figure.amount} />
+                )}
               </span>
               <span
                 className={`font-body text-body-sm ${marked ? "text-ink-navy" : "text-ink-muted"}`}
@@ -71,8 +77,11 @@ export function SalesComparison() {
                 {gap.value}
               </span>
             </div>
-            <motion.span className={`px-gutter-xs py-0.5 ${PASS}`} {...press}>
-              {gap.mark}
+            <motion.span
+              className={`shrink-0 px-gutter-xs py-0.5 border font-label text-label-sm uppercase ${MARKS[gap.tone].className}`}
+              {...press}
+            >
+              {MARKS[gap.tone].text}
             </motion.span>
           </div>
         ))}
