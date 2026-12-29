@@ -1,9 +1,12 @@
 """Building cases through the API and the worker, with a fake model."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 from api_helpers import post, upload
 
+from app.export_demo import QUESTIONS, export
 from app.llm import Gateway
 from app.worker import run_next, session
 from eval.generator.pdfs import render
@@ -12,15 +15,36 @@ from eval.generator.truth import build
 from eval.tests.test_run import Perfect
 
 
-def work():
+class Writer(Perfect):
+    """Writes one sound sentence for each section of the memo."""
+
+    def generate(self, model, instructions, content, schema):
+        if "credit memo" not in instructions:
+            return super().generate(model, instructions, content, schema)
+        sections = [
+            {
+                "id": s["id"],
+                "sentences": [
+                    {
+                        "text": f"On record: {{{s['facts'][0]['id']}}}.",
+                        "facts": [s["facts"][0]["id"]],
+                    }
+                ],
+            }
+            for s in json.loads(content)["sections"]
+        ]
+        return json.dumps({"sections": sections}), 0
+
+
+def work(gateway=None):
     """Run the worker until no job is left."""
-    gateway = Gateway(Perfect(), "fake")
+    gateway = gateway or Gateway(Writer(), "fake")
     with session(lambda: gateway) as (conn, graph):
         while run_next(conn, graph):
             pass
 
 
-def assessed_case(client, tmp_path, name):
+def assessed_case(client, tmp_path, name, gateway=None):
     scenario = next(s for s in BUILDING_CASES if s["case_id"] == name)
     render(build(scenario), tmp_path / "pdfs")
     case = post(client, "/cases", json={"name": name}).json()
@@ -28,7 +52,7 @@ def assessed_case(client, tmp_path, name):
         assert upload(client, case["id"], path.name, path.read_bytes()).status_code == 201
     version = client.get(f"/cases/{case['id']}").json()["version"]
     assert post(client, f"/cases/{case['id']}/run", json={"version": version}).status_code == 202
-    work()
+    work(gateway)
     return f"/cases/{case['id']}"
 
 
@@ -71,7 +95,9 @@ def test_a_clean_case_from_upload_to_decision(client, tmp_path):
     assert wrong.json()["result"] == "INSUFFICIENT_INFORMATION"
     right = change(client, url, revenue, action="correct", value=revenue["value"], reason="undo")
     assert right.json()["result"] == "WITHIN_POLICY"
-    assert value(client, url, revenue["key"])["status"] == "corrected"
+    corrected = value(client, url, revenue["key"])
+    assert corrected["status"] == "corrected" and corrected["type"] == "money"
+    assert (corrected["old_value"], corrected["correction_reason"]) == ("1", "undo")
 
     version = client.get(url).json()["version"]
     decision = {"version": version, "decision": "approve", "reason": "In order"}
@@ -119,3 +145,43 @@ def test_a_missing_month_is_named(client, tmp_path):
     shown = client.get(url).json()
     assert shown["missing_months"] == ["2025-09"]
     assert shown["result"] == "INSUFFICIENT_INFORMATION"
+
+
+def test_exporting_a_case_for_the_demo(client, tmp_path):
+    url = assessed_case(client, tmp_path, "B10")
+    case_id = client.get(url).json()["id"]
+    out = tmp_path / "demo"
+
+    def fetch(path):
+        response = client.get(path)
+        return None if response.status_code == 404 else response.content
+
+    def answer(question):
+        return json.dumps({"supported": False, "answer": question, "clauses": []})
+
+    export(fetch, answer, {case_id}, out)
+    answers = json.loads((out / "policy" / "answers.json").read_bytes())
+    assert [a["question"] for a in answers] == list(QUESTIONS)
+    saved = out / "cases" / str(case_id)
+    assert [c["id"] for c in json.loads((out / "cases.json").read_bytes())] == [case_id]
+    assert json.loads((out / "cases" / f"{case_id}.json").read_bytes()) == client.get(url).json()
+    assert json.loads((saved / "findings.json").read_bytes())["result"]
+    images = list(saved.glob("documents/*/pages/*.png"))
+    assert images and all(i.read_bytes().startswith(b"\x89PNG") for i in images)
+    assert json.loads((saved / "audit.json").read_bytes())[0]["action"] == "created"
+    assert not (saved / "memo.json").exists()  # its doubtful values are not settled
+    with pytest.raises(SystemExit):
+        export(fetch, answer, {case_id + 1}, out)
+
+
+def test_the_demo_has_the_memo_of_a_case_that_has_one(client, tmp_path):
+    url = assessed_case(client, tmp_path, "B04")
+    case_id = client.get(url).json()["id"]
+
+    def fetch(path):
+        response = client.get(path)
+        return None if response.status_code == 404 else response.content
+
+    export(fetch, lambda q: b"{}", {case_id}, tmp_path / "demo")
+    saved = tmp_path / "demo" / "cases" / str(case_id) / "memo.json"
+    assert json.loads(saved.read_bytes()) == client.get(f"{url}/memo").json()
