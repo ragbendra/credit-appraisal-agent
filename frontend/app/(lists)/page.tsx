@@ -1,5 +1,5 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { Cases } from "@/components/cases/Cases";
 
 export default function CasesPage() {
-  return <NotBuilt title="Cases" />;
+  return <Cases />;
 }

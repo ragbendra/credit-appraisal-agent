@@ -6,7 +6,11 @@ import { press } from "@/lib/motion";
 
 // Class names as in the Stitch buttons.
 const BASE =
-  "relative px-gutter-sm py-gutter-xs border border-ink-navy font-label text-label-sm uppercase rounded-none";
+  "relative border border-ink-navy font-label uppercase rounded-none";
+const SIZES = {
+  sm: "px-gutter-sm py-gutter-xs text-label-sm",
+  md: "px-gutter-md py-gutter-sm text-label-md tracking-wider",
+};
 const VARIANTS = {
   primary: "bg-ink-navy text-paper hover:bg-ink-muted",
   secondary: "bg-paper text-ink-navy hover:bg-rule-soft",
@@ -15,12 +19,14 @@ const VARIANTS = {
 type Props = Omit<HTMLMotionProps<"button">, "onClick" | "children"> & {
   children?: ReactNode;
   variant?: keyof typeof VARIANTS;
+  size?: keyof typeof SIZES;
   /** Return a promise to show progress and ignore clicks until it settles. */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
 };
 
 export function Button({
   variant = "secondary",
+  size = "sm",
   onClick,
   disabled,
   className = "",
@@ -50,7 +56,7 @@ export function Button({
       type="button"
       {...rest}
       {...(off ? {} : press)}
-      className={`${BASE} ${VARIANTS[variant]} ${disabled ? "opacity-50" : ""} ${className}`}
+      className={`${BASE} ${SIZES[size]} ${VARIANTS[variant]} ${disabled ? "opacity-50" : ""} ${className}`}
       disabled={off}
       aria-busy={pending}
       onClick={click}

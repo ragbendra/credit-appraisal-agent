@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { lift } from "@/lib/motion";
 import { CaseBar } from "./CaseBar";
+import { NewCase } from "./cases/NewCase";
 
 const MotionLink = motion.create(Link);
 
@@ -52,6 +53,7 @@ export function SiteHeader() {
           </nav>
         </div>
 
+        {path === "/" && <NewCase />}
         {caseId && (
           <div className="flex items-center gap-gutter-sm">
             <span className="font-label text-label-sm uppercase text-ink-muted tabular-nums">

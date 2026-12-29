@@ -144,7 +144,7 @@ export function EvidenceSheet({
           SHOWING {visible.length} OF {statement.rows.length} ENTRIES
         </span>
         <span className="font-label text-label-sm text-ink-navy uppercase">
-          HIGHLIGHTER = AUDIT EVIDENCE
+          HIGHLIGHTER = EVIDENCE
         </span>
       </div>
     </aside>

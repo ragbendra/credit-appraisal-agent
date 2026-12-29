@@ -11,6 +11,10 @@ export type Step =
 export type DecisionKind = "approve" | "refer" | "decline";
 
 export interface CaseSummary {
+  amount_requested: string | null;
+  missing_documents: string[];
+  /** The title of the first open red flag. */
+  first_flag: string | null;
   id: number;
   name: string;
   status: CaseStatus;
@@ -32,9 +36,7 @@ export interface CaseDocument {
 }
 
 export interface CaseDetail extends CaseSummary {
-  amount_requested: string | null;
   documents: CaseDocument[];
-  missing_documents: string[];
   missing_months: string[];
   job: { status: string; error: string | null } | null;
   error: string | null;
