@@ -59,6 +59,25 @@ def latest_result(conn, case_id):
     return row["data"] if row else None
 
 
+def current_memo(conn, case_id):
+    """(result id, result, memo or None) for the calculation in force, or None."""
+    return conn.execute(
+        "SELECT r.id AS result_id, r.data AS result, m.data AS memo FROM results r"
+        " JOIN cases c ON c.id = r.case_id LEFT JOIN memos m ON m.result_id = r.id"
+        " WHERE r.case_id = %s AND c.status IN ('review', 'closed') AND c.reading IS NOT NULL"
+        " ORDER BY r.id DESC LIMIT 1",
+        [case_id],
+    ).fetchone()
+
+
+def save_memo(conn, case_id, result_id, sections):
+    conn.execute(
+        "INSERT INTO memos (case_id, result_id, data) VALUES (%s, %s, %s)"
+        " ON CONFLICT (result_id) DO NOTHING",
+        [case_id, result_id, Jsonb({"sections": sections})],
+    )
+
+
 def dismissals(conn, case_id):
     rows = conn.execute("SELECT flag_key, reason FROM dismissals WHERE case_id = %s", [case_id])
     return {r["flag_key"]: r["reason"] for r in rows}
@@ -120,7 +139,8 @@ def load_values(conn, case_id):
     return values
 
 
-def save_assessment(conn, case_id, assessment, checks, dismissed):
+def stored(assessment, checks, dismissed):
+    """A calculation in the form it is kept, which is also what the memo reads."""
     data = plain(assessment)
     data["checks"] = plain(checks)
     data["flags"] = [
@@ -134,6 +154,11 @@ def save_assessment(conn, case_id, assessment, checks, dismissed):
         }
         for f in assessment.flags
     ]
+    return data
+
+
+def save_assessment(conn, case_id, assessment, checks, dismissed):
+    data = stored(assessment, checks, dismissed)
     conn.execute("INSERT INTO results (case_id, data) VALUES (%s, %s)", [case_id, Jsonb(data)])
 
 
