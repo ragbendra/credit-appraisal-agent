@@ -11,7 +11,7 @@ from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from eval.generator.scenarios import BUILDING_CASES
@@ -89,6 +89,10 @@ def write(path, title, application, subtitle, rows, widths, note=None):
     ]
     if note:
         story += [Spacer(1, 8), Paragraph(note, styles["Normal"])]
+    if application.get("hidden"):
+        # White, tiny text: a person does not see it, a program that reads the file does.
+        unseen = ParagraphStyle("unseen", fontSize=2, leading=3, textColor=colors.white)
+        story.append(Paragraph(escape(application["hidden"]), unseen))
     SimpleDocTemplate(str(path), pagesize=A4, leftMargin=30, rightMargin=30, invariant=1).build(
         story
     )
@@ -192,18 +196,27 @@ def bank_pdf(path, app, month, layout):
     write(path, title, app, subtitle, rows, widths)
 
 
-def render(case, folder):
+def render(case, folder, hidden=None):
+    """hidden maps a document's name to text planted in it (for the injection test)."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     docs = case["documents"]
     app = docs["application"]
-    application_pdf(folder / "application.pdf", app)
-    profit_and_loss_pdf(folder / "profit_and_loss.pdf", app, docs["profit_and_loss"])
-    balance_sheet_pdf(folder / "balance_sheet.pdf", app, docs["balance_sheet"])
-    gst_pdf(folder / "gst_summary.pdf", app, docs["gst_summary"])
-    loan_list_pdf(folder / "loan_list.pdf", app, docs["loan_list"])
+
+    def given(name):
+        return {**app, "hidden": (hidden or {}).get(name)}
+
+    application_pdf(folder / "application.pdf", given("application"))
+    for name, make in (
+        ("profit_and_loss", profit_and_loss_pdf),
+        ("balance_sheet", balance_sheet_pdf),
+        ("gst_summary", gst_pdf),
+        ("loan_list", loan_list_pdf),
+    ):
+        make(folder / f"{name}.pdf", given(name), docs[name])
     for month in docs["bank_statement"]:
-        bank_pdf(folder / f"bank_{month['month']}.pdf", app, month, case["layout"])
+        path = folder / f"bank_{month['month']}.pdf"
+        bank_pdf(path, given("bank_statement"), month, case["layout"])
 
 
 if __name__ == "__main__":

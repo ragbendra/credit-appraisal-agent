@@ -10,11 +10,15 @@ import json
 import sys
 from pathlib import Path
 
-from app.extract.values import CONFIRMED
+from app import memo
+from app.db.store import stored
+from app.extract.values import CONFIRMED, ESCALATED
 from app.llm import Gateway, ModelError
+from app.memo_facts import Case
 from app.reading import read_case
 from app.result import ERROR, assess
 from app.transactions import from_values, sort_transactions
+from eval import calc_check
 from eval.generator.pdfs import render
 from eval.generator.scenarios import BUILDING_CASES
 from eval.generator.truth import build
@@ -36,8 +40,17 @@ def confirm_and_assess(reading, rows, flags):
     return assess(reading, rows).result
 
 
-def run_case(case, folder, gateway):
-    render(case, folder)
+def write_memo(name, reading, rows, found, gateway):
+    """The memo the product would write. It has none while a value is still in doubt."""
+    if any(v.status == ESCALATED for v in reading.values.values()):
+        return []
+    data = stored(found, reading.checks, {})
+    by_key = {t.key: t for t in rows}
+    return memo.compose(Case(name, data, reading.values, by_key), lambda: gateway)
+
+
+def run_case(case, folder, gateway, hidden=None):
+    render(case, folder, hidden)
     answer = {"case_id": case["case_id"], "result": ERROR, "flags": [], "values": {}}
     notes, after_officer = [], None
     try:
@@ -53,6 +66,10 @@ def run_case(case, folder, gateway):
         found = assess(reading, rows)
         answer["result"] = found.result
         answer["flags"] = [f.id for f in found.flags]
+        if found.bank:
+            answer["adjusted_credits"] = str(found.bank["adjusted_credits"])
+        name = case["documents"]["application"]["business_name"]
+        answer["memo"] = write_memo(name, reading, rows, found, gateway)
         notes += found.reasons
         planted = sorted(set(case["expected"]["flags"]) & set(OFFICER_FLAGS))
         if planted:
@@ -82,6 +99,10 @@ def run(scenarios, out, gateway, say=print):
         per_case.append(line)
         say(describe(line))
     report = score(cases, answers)
+    measured, mismatches = calc_check.check(cases)
+    report["measures"]["calculation_mismatches"] = measured
+    report["failures"] += mismatches
+    report["memos"] = sum(bool(a.get("memo")) for a in answers.values())
     report["cases"] = per_case
     report["model"] = gateway.model
     report["calls"] = {
@@ -110,7 +131,8 @@ def summary(report, shown=40):
     lines = [
         f"\nModel: {report['model']}   calls sent: {report['calls']['sent']}, "
         f"from cache: {report['calls']['from_cache']}, "
-        f"tokens: {report['calls']['tokens']}"
+        f"tokens: {report['calls']['tokens']}",
+        f"Memos written: {report['memos']} of {len(report['cases'])} cases",
     ]
     errors = sum(c["got"] == ERROR for c in report["cases"])
     if errors:

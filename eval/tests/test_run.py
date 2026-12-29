@@ -20,6 +20,8 @@ CATEGORY = {
 
 class Perfect(PerfectModel):
     def generate(self, model, instructions, content, schema):
+        if "credit memo" in instructions:
+            return json.dumps({"sections": []}), 0  # the fixed sentences are used
         if instructions.startswith("Sort bank transactions"):
             lines = [line.split(" | ") for line in content.splitlines()]
             return json.dumps(
@@ -47,7 +49,11 @@ def gateway(model):
 def test_a_perfect_model_scores_full_marks(tmp_path):
     report = runner.run(BUILDING_CASES, tmp_path, gateway(Perfect()), say=lambda t: None)
     assert report["failures"] == []
-    assert all(m["met"] for m in report["measures"].values()), report["measures"]
+    measures = dict(report["measures"])
+    # There is no second implementation here, so nothing can be compared with it.
+    assert measures.pop("calculation_mismatches")["met"] is None
+    assert all(m["met"] for m in measures.values()), measures
+    assert report["memos"] == 9  # B10 has values in doubt
     b10 = report["cases"][-1]
     assert (b10["got"], b10["got_after_officer"]) == ("INSUFFICIENT_INFORMATION", "REFER")
     assert [c["case"] for c in report["cases"] if c["got_after_officer"]] == ["B10"]
