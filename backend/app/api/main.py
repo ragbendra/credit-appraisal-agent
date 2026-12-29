@@ -181,7 +181,8 @@ def list_cases(conn: Db):
 def show_case(case_id: int, conn: Db):
     case = find(conn, case_id)
     documents = conn.execute(
-        "SELECT id, name, kind, month, page_sizes FROM documents WHERE case_id = %s ORDER BY id",
+        "SELECT id, name, kind, month, page_sizes, uploaded_at FROM documents"
+        " WHERE case_id = %s ORDER BY id",
         [case_id],
     ).fetchall()
     job = conn.execute(
