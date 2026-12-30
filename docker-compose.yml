@@ -22,11 +22,16 @@ services:
     build: .
     image: credit-appraisal-backend
     restart: unless-stopped
-    environment: &database
-      PGHOST: db
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB}
+    environment:
+      <<: &database
+        PGHOST: db
+        PGUSER: ${POSTGRES_USER}
+        PGPASSWORD: ${POSTGRES_PASSWORD}
+        PGDATABASE: ${POSTGRES_DB}
+      # For "Ask the policy". The api starts without them.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:

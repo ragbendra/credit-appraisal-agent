@@ -12,6 +12,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 TRANSIENT = {429, 500, 502, 503, 504}
+DIMENSIONS = 768  # the size of the policy search column
 
 
 class ModelError(Exception):
@@ -52,6 +53,22 @@ class GeminiProvider:
         usage = response.usage_metadata
         return response.text, usage.total_token_count if usage else None
 
+    def embed(self, model, text):
+        import httpx2
+        from google.genai import errors
+
+        try:
+            response = self.client.models.embed_content(
+                model=model, contents=text, config={"output_dimensionality": DIMENSIONS}
+            )
+        except errors.APIError as error:
+            if error.code in TRANSIENT:
+                raise Transient(str(error)) from error
+            raise
+        except httpx2.TransportError as error:
+            raise Transient(str(error)) from error
+        return response.embeddings[0].values
+
 
 class Gateway:
     def __init__(
@@ -62,10 +79,12 @@ class Gateway:
         requests_per_minute=None,
         attempts=3,
         cache_dir=None,
+        embedding_model=None,
         sleep=time.sleep,
         clock=time.monotonic,
     ):
         self.provider, self.model = provider, model
+        self.embedding_model = embedding_model
         self.interval = 60 / requests_per_minute if requests_per_minute else 0
         self.attempts = attempts
         self.cache_dir = Path(cache_dir) if cache_dir else None
@@ -82,6 +101,7 @@ class Gateway:
         options.setdefault(
             "requests_per_minute", int(os.environ.get("LLM_REQUESTS_PER_MINUTE", "10"))
         )
+        options.setdefault("embedding_model", os.environ.get("EMBEDDING_MODEL") or None)
         return cls(GeminiProvider(key), model, **options)
 
     def ask(self, task, instructions, content, answer: type[BaseModel], use_cache=True):
@@ -117,6 +137,35 @@ class Gateway:
             return parsed
         raise ModelError(f"{task}: no usable answer after {self.attempts} tries: {problem}")
 
+    def embed(self, texts):
+        """One vector for each text, or raise ModelError. Retried, not rate limited."""
+        if not self.embedding_model:
+            raise ModelError("Set EMBEDDING_MODEL")
+        return [self._embed(text) for text in texts]
+
+    def _embed(self, text):
+        def log(**details):
+            self._log("embed", model=self.embedding_model, **details)
+
+        problem = None
+        for attempt in range(self.attempts):
+            if attempt:
+                self.sleep(2**attempt)
+            try:
+                numbers = self.provider.embed(self.embedding_model, text)
+                if len(numbers) != DIMENSIONS:
+                    raise ValueError(f"expected {DIMENSIONS} numbers, got {len(numbers)}")
+            except Transient as error:
+                problem = error
+                log(ok=False, error=type(error).__name__)
+                continue
+            except Exception as error:
+                log(ok=False, error=type(error).__name__)
+                raise ModelError(f"embed: {error}") from error
+            log(ok=True)
+            return numbers
+        raise ModelError(f"embed: no answer after {self.attempts} tries: {problem}")
+
     def _wait_for_turn(self):
         if self._last_call is not None:
             wait = self._last_call + self.interval - self.clock()
@@ -138,4 +187,4 @@ class Gateway:
             (self.cache_dir / f"{key}.json").write_text(text, encoding="utf-8")
 
     def _log(self, task, **details):
-        self.calls.append({"task": task, "model": self.model, "cached": False, **details})
+        self.calls.append({"task": task, "model": self.model, "cached": False} | details)

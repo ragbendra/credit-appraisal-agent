@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Reveal } from "@/components/Reveal";
 import type { FindingsView } from "@/lib/findings";
 import { ease, timing } from "@/lib/motion";
+import { AskPolicy } from "./AskPolicy";
 import { DebitTimelines } from "./DebitTimeline";
 import { EvidenceSheet } from "./EvidenceSheet";
 import type { Link } from "./links";
@@ -124,6 +125,9 @@ export function Desk({
         </Reveal>
         <Reveal id="findings-reveal-ratios">
           <RatioTable ratios={view.ratios} onLink={link} />
+        </Reveal>
+        <Reveal id="findings-reveal-policy">
+          <AskPolicy />
         </Reveal>
       </article>
       <EvidenceSheet statement={view.statement} linked={trace?.rows ?? []} onFilter={clear} />
