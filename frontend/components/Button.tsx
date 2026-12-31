@@ -5,15 +5,17 @@ import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { press } from "@/lib/motion";
 
 // Class names as in the Stitch buttons.
-const BASE =
-  "relative border border-ink-navy font-label uppercase rounded-none";
+const BASE = "relative border font-label uppercase rounded-none";
 const SIZES = {
   sm: "px-gutter-sm py-gutter-xs text-label-sm",
   md: "px-gutter-md py-gutter-sm text-label-md tracking-wider",
 };
 const VARIANTS = {
-  primary: "bg-ink-navy text-paper hover:bg-ink-muted",
-  secondary: "bg-paper text-ink-navy hover:bg-rule-soft",
+  primary: "border-ink-navy bg-ink-navy text-paper hover:bg-ink-muted",
+  secondary: "border-ink-navy bg-paper text-ink-navy hover:bg-rule-soft",
+  confirm:
+    "border-stamp-green bg-stamp-green-tint text-stamp-green hover:bg-stamp-green hover:text-paper",
+  warn: "border-red-pencil bg-red-pencil-tint text-red-pencil hover:bg-red-pencil hover:text-paper",
 };
 
 type Props = Omit<HTMLMotionProps<"button">, "onClick" | "children"> & {

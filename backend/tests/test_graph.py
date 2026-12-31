@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from api_helpers import post, upload
-from test_api_case import assessed_case, change, value, work
+from test_api_case import Writer, assessed_case, change, value, work
 
 from app.db import connect
 from app.llm import Gateway, Transient
@@ -15,7 +15,6 @@ from app.worker import MAX_ATTEMPTS, claim, run_next, session, unlock
 from eval.generator.pdfs import render
 from eval.generator.scenarios import BUILDING_CASES
 from eval.generator.truth import build
-from eval.tests.test_run import Perfect
 
 
 def query(sql, *args):
@@ -164,11 +163,11 @@ def test_a_killed_worker_is_resumed_without_reading_again(client, tmp_path):
         process.kill()
         process.wait()
 
-    reads = "SELECT count(*) AS n FROM model_calls WHERE task <> 'sort_transactions'"
+    reads = "SELECT count(*) AS n FROM model_calls WHERE task NOT IN ('sort_transactions', 'memo')"
     before = query(reads)[0]["n"]
     assert before > 0
     deadline = time.monotonic() + 10  # the database frees the dead worker's lock
-    gateway = Gateway(Perfect(), "fake")
+    gateway = Gateway(Writer(), "fake")
     with session(lambda: gateway) as (conn, graph):
         while not run_next(conn, graph):
             assert time.monotonic() < deadline, "the job stayed locked"

@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { Button } from "@/components/Button";
 import { api } from "@/lib/api";
+import { DEMO, DEMO_NOTE } from "@/lib/demo";
 import { ease, press, timing } from "@/lib/motion";
 
 /** The "New Case" button in the header, and its dialog. */
@@ -12,11 +13,13 @@ export function NewCase() {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex items-center gap-gutter-sm">
+      {DEMO && <span className="font-body text-body-sm text-ink-muted">{DEMO_NOTE}</span>}
       <motion.button
         type="button"
+        disabled={DEMO}
         onClick={() => setOpen(true)}
-        className="group inline-flex items-center gap-gutter-xs bg-ink-navy text-paper border border-ink-navy px-gutter-md py-gutter-sm rounded-none transition-colors duration-state-change ease-state-change hover:bg-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-navy"
-        {...press}
+        className="disabled:opacity-50 group inline-flex items-center gap-gutter-xs bg-ink-navy text-paper border border-ink-navy px-gutter-md py-gutter-sm rounded-none transition-colors duration-state-change ease-state-change hover:bg-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-navy"
+        {...(DEMO ? {} : press)}
       >
         <svg
           viewBox="0 0 16 16"

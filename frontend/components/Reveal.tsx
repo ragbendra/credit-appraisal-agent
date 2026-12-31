@@ -11,11 +11,14 @@ export function Reveal({
   children,
   className,
   delay = 0,
+  onShown,
 }: {
   id: string;
   children: ReactNode;
   className?: string;
   delay?: number;
+  /** Called once it has come to rest. */
+  onShown?: () => void;
 }) {
   const [first, done] = useFirstTime(id);
   return (
@@ -25,7 +28,10 @@ export function Reveal({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{ duration: timing.reveal, ease, delay }}
-      onAnimationComplete={done}
+      onAnimationComplete={() => {
+        done();
+        onShown?.();
+      }}
     >
       {children}
     </motion.div>

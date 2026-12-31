@@ -4,6 +4,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { Sheet } from "@/components/Sheet";
 import { ErrorState, Skeleton } from "@/components/States";
 import { api, ApiError } from "@/lib/api";
+import { DEMO, DEMO_NOTE } from "@/lib/demo";
 import { viewDocuments } from "@/lib/documents";
 import { Checklist } from "./Checklist";
 import { Dropzone } from "./Dropzone";
@@ -54,8 +55,9 @@ export function Documents({ caseId }: { caseId: number }) {
   if (!data) return <Loading />;
 
   const view = viewDocuments(data, values.data, findings.data);
-  const locked =
-    data.status === "closed"
+  const locked = DEMO
+    ? DEMO_NOTE
+    : data.status === "closed"
       ? "The case is closed, so it takes no more files."
       : data.status === "queued" || data.status === "running"
         ? "The case is being processed. Upload after it finishes."

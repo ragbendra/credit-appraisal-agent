@@ -1,4 +1,4 @@
-"""The HTTP API (PRD section 15). The memo arrives with its own stage.
+"""The HTTP API (PRD section 15).
 
 Every POST needs an Idempotency-Key header. Changes to an assessed case also carry
 the case version the officer was looking at, and are refused with 409 if it is old.
@@ -7,6 +7,7 @@ the case version the officer was looking at, and are refused with 409 if it is o
 import hashlib
 import io
 import json
+import logging
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -19,13 +20,17 @@ from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, StringConstraints
 
+from app import policy
 from app.db import connect, migrate, store
 from app.extract.documents import field_types
 from app.extract.pdf import period_month, read_pdf
 from app.extract.values import CONFIRMED, CORRECTED, parse_date, year_months
+from app.llm import Gateway, ModelError
 from app.money import parse_amount
 from app.reading import REQUIRED
 from app.rules import load_rules
+
+log = logging.getLogger("api")
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PAGES = 30
@@ -45,6 +50,10 @@ class ValueChange(Versioned):
     action: Literal["confirm", "correct"]
     value: str | None = None
     reason: Text | None = None
+
+
+class Question(BaseModel):
+    question: Text
 
 
 class Dismissal(Versioned):
@@ -158,6 +167,31 @@ def summary(conn, case):
 def health(conn: Db):
     conn.execute("SELECT 1")
     return {"status": "ok"}
+
+
+def model():
+    """Makes a gateway when one is needed, so the API starts without a key."""
+    return Gateway.from_env
+
+
+@app.post("/policy/ask")
+def ask_policy(body: Question, key: Key, conn: Db, gateway_factory=Depends(model)):
+    """A question about the lending policy. It reads no case and changes none."""
+    gateway = None
+    try:
+        gateway = gateway_factory()
+        return once(
+            conn,
+            key,
+            ["ask", body.question],
+            lambda: policy.ask(conn, gateway, body.question),
+        )
+    except ModelError as error:
+        log.warning("policy question failed: %s", error)
+        raise HTTPException(503, "The model is not available. Try again later.") from error
+    finally:
+        if gateway:
+            store.drain_model_calls(conn, None, gateway)
 
 
 @app.post("/cases", status_code=201)
@@ -310,14 +344,20 @@ def run(case_id: int, body: Versioned, key: Key, conn: Db):
 @app.get("/cases/{case_id}/values")
 def list_values(case_id: int, conn: Db, status: str | None = None):
     find(conn, case_id)
-    return conn.execute(
+    rows = conn.execute(
         "SELECT v.id, v.key, v.value, v.text, v.status, v.reason, d.id AS document_id,"
-        " v.document, v.page, v.box FROM case_values v LEFT JOIN documents d"
+        " v.document, v.page, v.box, h.old_value, h.reason AS correction_reason"
+        " FROM case_values v LEFT JOIN documents d"
         " ON d.case_id = v.case_id AND d.name = v.document"
+        # The latest correction, shown beside the value it replaced.
+        " LEFT JOIN LATERAL (SELECT old_value, reason FROM value_history"
+        "   WHERE case_id = v.case_id AND key = v.key AND v.status = 'corrected'"
+        "   AND action = 'correct' ORDER BY id DESC LIMIT 1) h ON true"
         " WHERE v.case_id = %(case)s AND (%(status)s::text IS NULL OR v.status = %(status)s)"
         " ORDER BY v.id",
         {"case": case_id, "status": status},
     ).fetchall()
+    return [{**row, "type": value_type(row["key"])} for row in rows]
 
 
 def value_type(key):
@@ -419,6 +459,7 @@ def dismiss_flag(case_id: int, flag_key: str, body: Dismissal, key: Key, conn: D
         assessment = store.reassess(conn, case)
         version = store.bump(conn, case_id)
         store.audit(conn, case_id, "flag dismissed", flag=flag_key, reason=body.reason)
+        store.queue_job(conn, case_id, "resume")  # for the memo
         return {"version": version, "result": assessment.result}
 
     return once(conn, key, ["flag", case_id, flag_key, body.model_dump()], action)
@@ -450,6 +491,27 @@ def decide(case_id: int, body: Decision, key: Key, conn: Db):
         return {"version": version, "status": "closed"}
 
     return once(conn, key, ["decision", case_id, body.model_dump()], action)
+
+
+@app.get("/cases/{case_id}/memo")
+def show_memo(case_id: int, conn: Db):
+    """The draft memo of the calculation in force, and the officer's decision."""
+    case = find(conn, case_id)
+    current = store.current_memo(conn, case_id)
+    if not current or not current["memo"]:
+        raise HTTPException(404, "The memo is not ready")
+    decided = case["decision"] and {
+        "decision": case["decision"],
+        "reason": case["decision_reason"],
+        "decided_at": case["decided_at"].isoformat(),
+    }
+    return {
+        "name": case["name"],
+        "result": current["result"]["result"],
+        "version": case["version"],
+        "sections": current["memo"]["sections"],
+        "decision": decided or None,
+    }
 
 
 @app.get("/cases/{case_id}/audit")
